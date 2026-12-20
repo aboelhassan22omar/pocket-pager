@@ -1262,3 +1262,70 @@ body {
   color: var(--on-accent);
   font-weight: 700;
 }
+
+/* ---- the delivery map (js/delivery-map.js) ---- */
+
+.trip-card {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+
+.trip-card h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.trip-card .hint {
+  margin: 0;
+}
+
+.trip-set {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.trip-set .link-btn {
+  margin-inline-start: auto;
+}
+
+.trip-eta {
+  position: absolute;
+  inset-inline: 10px;
+  top: 10px;
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgba(13, 19, 36, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.trip-eta strong {
+  font-size: 1.05rem;
+}
+
+.trip-eta small {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.trip-bar {
+  height: 6px;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.25);
+  overflow: hidden;
+}
+
+.trip-bar span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  transition: width 1s linear;
+}
+

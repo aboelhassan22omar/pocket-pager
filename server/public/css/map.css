@@ -1,0 +1,66 @@
+/* The delivery map's box, its middle pin and its markers (js/delivery-map.js loads this). */
+
+.map-box {
+  position: relative;
+  height: min(52vh, 340px);
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #11151f;
+}
+
+.map-box .map {
+  position: absolute;
+  inset: 0;
+}
+
+/* The pin stays in the middle; the map moves under it. Its tip is the door. */
+.map-pin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30px;
+  height: 30px;
+  margin: -30px 0 0 -15px;
+  pointer-events: none;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--accent);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.map-pin::after {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.map-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+.map-mark-shop {
+  background: #1d2540;
+}
+
+.map-mark-home {
+  background: var(--accent);
+}
+
+.map-mark-bike {
+  width: 42px;
+  height: 42px;
+  border: 0;
+  background: #fff;
+  color: #111214;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent), 0 6px 16px rgba(0, 0, 0, 0.5);
+}

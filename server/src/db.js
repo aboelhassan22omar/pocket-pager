@@ -256,6 +256,15 @@ export const BRANCH_MIGRATIONS = [
     deleted_at INTEGER
   );
   `,
+  // 17: the delivery map. The branch's place (set once by the owner on a map) and each delivery
+  //     order's door (set by its customer on their order page), as WGS84 degrees. The map
+  //     draws the way between them and moves the driver along it by the expected time.
+  `
+  ALTER TABLE branch_settings ADD COLUMN lat REAL;
+  ALTER TABLE branch_settings ADD COLUMN lng REAL;
+  ALTER TABLE orders ADD COLUMN dest_lat REAL;
+  ALTER TABLE orders ADD COLUMN dest_lng REAL;
+  `,
 ];
 
 export function openBranchDb(file, { backupFile } = {}) {

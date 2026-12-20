@@ -173,6 +173,7 @@ function render() {
   $('share').hidden = closed || order.status === 'ready' || !shop?.orderShare;
   renderPushHint();
   renderDriver();
+  renderTrip();
   renderReview();
   renderNote();
   renderQueue();
@@ -204,6 +205,122 @@ function renderDriver() {
   const tel = driver.tel ?? driver.phone;
   $('call-driver').hidden = !tel;
   if (tel) $('call-driver').href = `tel:${tel}`;
+}
+
+// ---- the delivery map: the customer's door, then the way and the driver ----
+// The map library loads only when a map first shows (js/delivery-map.js).
+
+const trip = { pick: null, track: null, changing: false, orderId: null, busy: false };
+
+function closeTripMaps() {
+  trip.pick?.destroy();
+  trip.track?.destroy();
+  trip.pick = null;
+  trip.track = null;
+}
+
+function renderTrip() {
+  const t = order.trip;
+  if (trip.orderId !== order.id) {
+    closeTripMaps();
+    trip.changing = false;
+    trip.orderId = order.id;
+  }
+  const pick = Boolean(t?.canSet && (!t.to || trip.changing));
+  const set = Boolean(t?.canSet && t.to && !trip.changing);
+  const track = Boolean(order.status === 'out_for_delivery' && t?.from && t?.to && t?.leftAt && t?.minutes);
+  $('trip-pick').hidden = !pick;
+  $('trip-set').hidden = !set;
+  $('trip-track').hidden = !track;
+  if (set) $('trip-set-icon').innerHTML = icons.home(18);
+  if (pick && !trip.pick) openPick(t);
+  if (!pick && trip.pick) {
+    trip.pick.destroy();
+    trip.pick = null;
+  }
+  if (track) {
+    if (trip.track) trip.track.update?.(t);
+    else openTrack(t);
+  } else if (trip.track) {
+    trip.track.destroy();
+    trip.track = null;
+  }
+}
+
+async function openPick(t) {
+  const id = order.id;
+  trip.pick = { destroy() {} }; // taken while the library loads
+  try {
+    const { pickMap } = await import('./delivery-map.js');
+    if (order.id !== id || $('trip-pick').hidden) return;
+    trip.pick = await pickMap($('pick-map'), { center: t.to ?? t.from });
+  } catch {
+    $('trip-pick').hidden = true; // no map (offline, very old phone): the driver calls instead
+    trip.pick = null;
+  }
+}
+
+async function openTrack(t) {
+  const id = order.id;
+  trip.track = { destroy() {}, update() {} };
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ff8a3d';
+  try {
+    const { tripMap } = await import('./delivery-map.js');
+    if (order.id !== id || $('trip-track').hidden) return;
+    trip.track = await tripMap($('track-map'), t, {
+      accent,
+      shopIcon: icons.store(18),
+      homeIcon: icons.home(18),
+      bikeIcon: icons.scooter(22),
+      onTick: ({ left, progress }) => {
+        $('trip-eta').textContent = left > 1 ? `هيوصلك كمان ${left} ${left <= 10 ? 'دقايق' : 'دقيقة'}` : 'المندوب قرّب يوصلك';
+        $('trip-bar').style.width = `${(progress * 100).toFixed(1)}%`;
+      },
+    });
+  } catch {
+    $('trip-track').hidden = true;
+    trip.track = null;
+  }
+}
+
+async function saveDoor() {
+  if (trip.busy || !trip.pick?.point) return;
+  const point = trip.pick.point();
+  const error = $('pick-error');
+  error.hidden = true;
+  if (trip.pick.zoom() < 14) {
+    error.textContent = 'قرّب الخريطة أكتر لحد ما تشوف شارعك، وحط الدبوس على الباب';
+    error.hidden = false;
+    return;
+  }
+  trip.busy = true;
+  $('pick-save').disabled = true;
+  try {
+    const next = await api(`${branchApi}/orders/${encodeURIComponent(order.id)}/location`, { method: 'POST', body: point });
+    trip.changing = false;
+    apply(next);
+  } catch (err) {
+    error.textContent = err.message;
+    error.hidden = false;
+  } finally {
+    trip.busy = false;
+    $('pick-save').disabled = false;
+  }
+}
+
+function wireTrip() {
+  $('pick-save').addEventListener('click', saveDoor);
+  $('pick-locate').addEventListener('click', async () => {
+    const ok = await trip.pick?.locate?.();
+    if (ok === false) {
+      $('pick-error').textContent = 'مقدرناش نعرف مكانك. حرّك الخريطة بإيدك لحد بيتك';
+      $('pick-error').hidden = false;
+    }
+  });
+  $('trip-change').addEventListener('click', () => {
+    trip.changing = true;
+    renderTrip();
+  });
 }
 
 // The lock screen shows the order (as the alarm stream's "now playing").
@@ -922,6 +1039,7 @@ async function boot() {
   });
 
   $('enable').addEventListener('click', onEnable);
+  wireTrip();
   $('share-icon').innerHTML = icons.share(18);
   $('enable-icon').innerHTML = icons.bell(22);
   $('share').addEventListener('click', onShare);

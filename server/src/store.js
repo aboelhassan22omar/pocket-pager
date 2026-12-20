@@ -21,6 +21,7 @@ const SETTING_COLUMNS = new Set([
   'promo_text', 'promo_image', 'promo_starts_at', 'promo_ends_at',
   'pos_token', 'pos_last_event', 'theme_version', 'pos_only', 'order_qr', 'order_share',
   'manual_numbers', 'print_agent', 'print_last', 'message_box', 'delivery', 'delivery_close_minutes', 'paused',
+  'lat', 'lng',
 ]);
 export const FEEDBACK_WINDOW_MS = 48 * 3600 * 1000;
 // Closed orders hold no personal data and feed analytics for 90 days; push subscriptions
@@ -519,7 +520,8 @@ export class BranchStore {
       this.db.prepare('UPDATE orders SET rev = rev + 1 WHERE id = ?').run(order.id);
       // Back from the road: no driver any more. Closed: the phone numbers go (personal data).
       if (status === 'preparing') this.db.prepare('UPDATE orders SET out_at = NULL, driver_id = NULL, driver_name = NULL, driver_phone = NULL WHERE id = ?').run(order.id);
-      if (closedAt) this.db.prepare('UPDATE orders SET customer_phone = NULL, driver_phone = NULL WHERE id = ?').run(order.id);
+      // The customer's mobile and door are kept only while the order is open.
+      if (closedAt) this.db.prepare('UPDATE orders SET customer_phone = NULL, driver_phone = NULL, dest_lat = NULL, dest_lng = NULL WHERE id = ?').run(order.id);
       if (status === 'ready' && order.status !== 'ready') this.sql.bumpNotify.run(order.id);
       // Closed without redeeming: the reward goes back to the device for its next order.
       if (closedAt && order.reward_id) {
@@ -538,6 +540,12 @@ export class BranchStore {
     const now = Date.now();
     this.db.prepare(`UPDATE orders SET status = 'out_for_delivery', out_at = ?, ready_at = ?, driver_id = ?, driver_name = ?,
                      driver_phone = ?, rev = rev + 1 WHERE id = ?`).run(now, now, driver.id, driver.name, driver.phone, order.id);
+    return this.sql.order.get(order.id);
+  }
+
+  /** A delivery order's door, from its customer's map (null clears it). */
+  setDestination(order, point) {
+    this.db.prepare('UPDATE orders SET dest_lat = ?, dest_lng = ?, rev = rev + 1 WHERE id = ?').run(point?.lat ?? null, point?.lng ?? null, order.id);
     return this.sql.order.get(order.id);
   }
 

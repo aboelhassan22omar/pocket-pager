@@ -44,6 +44,7 @@ const FEATURES = [
     }],
     save: (v) => ({ deliveryCloseMinutes: Number(v.deliveryCloseMinutes) }),
     drivers: true,
+    place: true,
   },
   {
     key: 'posNumbers', icon: 'print', title: 'رقم الفاتورة من سيستم الكاشير',
@@ -150,14 +151,18 @@ function rowHtml(f, b) {
   const on = Boolean(f.on(b)) && !forced;
   const edit = on && (f.details || f.drivers)
     ? `<span class="feat-links">${f.details ? `<button class="link-btn" type="button" data-edit="${f.key}">عدّل</button>` : ''}
-       ${f.drivers ? `<button class="link-btn" type="button" data-drivers>المناديب</button>` : ''}</span>`
+       ${f.drivers ? `<button class="link-btn" type="button" data-drivers>المناديب</button>` : ''}
+       ${f.place ? `<button class="link-btn" type="button" data-place>${b.location ? 'مكان الفرع' : 'حدد مكان الفرع'}</button>` : ''}</span>`
     : '';
+  // Delivery on, the branch not on the map yet: the customer's map can't draw the way.
+  const warn = on && f.place && !b.location ? '<small class="feat-warn">حدد مكان الفرع على الخريطة عشان العميل يشوف المندوب جاي منين.</small>' : '';
   return `
     <div class="feat ${on ? 'is-on' : ''}" data-key="${f.key}">
       <span class="feat-icon">${icons[f.icon](22)}</span>
       <div class="feat-text">
         <strong>${esc(f.title)}</strong>
         <small>${esc(forced ? FORCED : f.text)}</small>
+        ${warn}
         ${edit}
       </div>
       <input class="switch" type="checkbox" role="switch" aria-label="${esc(f.title)}" data-toggle="${f.key}" ${on ? 'checked' : ''} ${forced ? 'disabled' : ''}>
@@ -213,6 +218,37 @@ export function openFeatureList(branch, { base, fresh, openDrivers }) {
     },
   });
 
+  /** The branch's place on the delivery map: the owner moves the map under the pin, once. */
+  const openPlace = () => {
+    let map = null;
+    const { form } = openForm({
+      title: 'مكان الفرع',
+      intro: 'حرّك الخريطة لحد ما الدبوس يبقى على باب الفرع. العميل هيشوف المندوب جاي من هنا.',
+      fields: [{
+        type: 'html',
+        html: `<div class="map-box map-pick"><div class="map" id="place-map"></div><span class="map-pin" aria-hidden="true"></span></div>
+          <button class="btn btn-block" type="button" id="place-locate">أنا في الفرع دلوقتي، استخدم مكاني</button>`,
+      }],
+      submit: 'احفظ المكان',
+      onSubmit: async () => {
+        if (!map) throw new Error('الخريطة لسه بتحمّل، استنى ثانية');
+        if (map.zoom() < 15) throw new Error('قرّب الخريطة أكتر لحد ما تشوف الشارع، وحط الدبوس على باب الفرع');
+        await api(`${url()}/settings`, { method: 'POST', body: { location: map.point() } });
+        toast('مكان الفرع اتحفظ');
+        map.destroy();
+        map = null;
+        await redraw();
+      },
+    });
+    import('./delivery-map.js')
+      .then(({ pickMap }) => pickMap(form.querySelector('#place-map'), { center: b.location }))
+      .then((m) => { map = m; })
+      .catch(() => toast('الخريطة مش عايزة تحمّل. جرّب تاني بعد شوية', 'error'));
+    form.querySelector('#place-locate').addEventListener('click', async () => {
+      if (map && !(await map.locate())) toast('مقدرناش نعرف مكانك. حرّك الخريطة بإيدك', 'error');
+    });
+  };
+
   root.addEventListener('change', async (e) => {
     const input = e.target.closest('[data-toggle]');
     if (!input) return;
@@ -238,6 +274,7 @@ export function openFeatureList(branch, { base, fresh, openDrivers }) {
   root.addEventListener('click', (e) => {
     const edit = e.target.closest('[data-edit]');
     if (edit) details(FEATURES.find((x) => x.key === edit.dataset.edit), false);
+    if (e.target.closest('[data-place]')) openPlace();
     if (e.target.closest('[data-drivers]')) {
       close();
       openDrivers(b);

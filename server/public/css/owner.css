@@ -885,6 +885,16 @@
   line-height: 1.55;
 }
 
+/* Delivery on, the branch not on the map yet. */
+.feat-text small.feat-warn {
+  color: var(--accent);
+}
+
+/* «مكان الفرع»: the map, then «استخدم مكاني». */
+.form-sheet .map-pick {
+  margin-bottom: 10px;
+}
+
 .feat-links {
   display: flex;
   gap: 14px;
