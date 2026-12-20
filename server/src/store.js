@@ -21,7 +21,7 @@ const SETTING_COLUMNS = new Set([
   'promo_text', 'promo_image', 'promo_starts_at', 'promo_ends_at',
   'pos_token', 'pos_last_event', 'theme_version', 'pos_only', 'order_qr', 'order_share',
   'manual_numbers', 'print_agent', 'print_last', 'message_box', 'delivery', 'delivery_close_minutes', 'paused',
-  'lat', 'lng', 'tour_rev',
+  'lat', 'lng', 'tour_rev', 'nudge', 'near_text', 'miss_text', 'miss_days',
 ]);
 export const FEEDBACK_WINDOW_MS = 48 * 3600 * 1000;
 // Closed orders hold no personal data and feed analytics for 90 days; push subscriptions
@@ -640,6 +640,22 @@ export class BranchStore {
   /** True when this device took a number here (so it may have a Wallet card). */
   hasLoyaltyDevice(deviceHash) {
     return Boolean(this.db.prepare('SELECT 1 FROM loyalty_devices WHERE token_hash = ?').get(deviceHash));
+  }
+
+  /** The customer said yes to the card's messages («بقالنا كتير ما شفناكش»): when, else null. */
+  offersOf(deviceHash) {
+    return this.db.prepare('SELECT offers_at FROM loyalty_devices WHERE token_hash = ?').get(deviceHash)?.offers_at ?? null;
+  }
+
+  /** Yes or no to the card's messages; false for a device that never took a number here. */
+  setOffers(deviceHash, on, at = Date.now()) {
+    return this.db.prepare('UPDATE loyalty_devices SET offers_at = ? WHERE token_hash = ?').run(on ? at : null, deviceHash).changes > 0;
+  }
+
+  /** Devices that said yes to messages and took no number here since `before` (ms). */
+  absentDevices(before) {
+    return this.db.prepare('SELECT token_hash, last_seen_at FROM loyalty_devices WHERE offers_at IS NOT NULL AND last_seen_at < ?')
+      .all(before);
   }
 
   /** {stamps, rewards (unredeemed)} for one device; zeros for an unknown one. */

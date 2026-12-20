@@ -126,5 +126,13 @@ export function loadConfig(env = process.env) {
         wwdrPath: str(env.WALLET_WWDR_PATH, ''),
       },
     },
+    // Google Wallet loyalty card (Android): the issuer id from the Google Pay & Wallet Console
+    // and a service account key (JSON) allowed on that issuer. Either missing = off.
+    google: {
+      wallet: {
+        issuerId: str(env.GOOGLE_WALLET_ISSUER_ID, ''),
+        keyPath: str(env.GOOGLE_WALLET_KEY_PATH, ''),
+      },
+    },
   };
 }

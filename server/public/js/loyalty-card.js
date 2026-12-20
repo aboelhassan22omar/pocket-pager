@@ -6,11 +6,13 @@ import { t, tHtml } from './texts.js';
 import { esc } from './util.js';
 
 /**
- * @param card         {every, stamps, rewardText, rewards} from GET /loyalty (or the SSE event)
+ * @param card         {every, stamps, rewardText, rewards} from GET /loyalty (or the SSE event),
+ *                     plus offers ({on} when the branch's card messages are on) and google
  * @param orderReward  the reward attached to the current order ({text, redeemed}) or null
  * @param closed       the current order is closed
+ * @param inWallet     the card can go to this phone's wallet: 'apple', 'google' or null
  */
-export function loyaltyHtml(card, { orderReward = null, closed = false } = {}) {
+export function loyaltyHtml(card, { orderReward = null, closed = false, inWallet = null } = {}) {
   const every = Math.max(1, Number(card.every) || 1);
   const stamps = Math.min(every, Math.max(0, Number(card.stamps) || 0));
   let note = '';
@@ -32,5 +34,11 @@ export function loyaltyHtml(card, { orderReward = null, closed = false } = {}) {
     <p class="loyalty-rule">${esc(card.product
     ? t('loyalty_rule_product', { every, reward: card.rewardText, product: card.product })
     : t('loyalty_rule', { every, reward: card.rewardText }))}</p>
-    ${note}`;
+    ${note}
+    ${inWallet === 'google' ? `<button class="btn btn-block loyalty-google" type="button" id="loyalty-google">${icons.download(18)}<span>ضيف الكارت لـ Google Wallet</span></button>` : ''}
+    ${card.offers && inWallet ? `
+    <label class="loyalty-offers">
+      <input type="checkbox" id="loyalty-offers" ${card.offers.on ? 'checked' : ''}>
+      <span>ابعتولي رسالة على الكارت لو غبت عنكم<small>تقدر تقفلها في أي وقت من هنا</small></span>
+    </label>` : ''}`;
 }

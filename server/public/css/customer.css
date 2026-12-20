@@ -1053,6 +1053,34 @@
   color: var(--text);
 }
 
+.loyalty-google {
+  gap: 8px;
+}
+
+/* The customer's own yes to «بقالنا كتير» on the card. */
+.loyalty-offers {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.loyalty-offers input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  accent-color: var(--accent);
+}
+
+.loyalty-offers small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
 /* ---------- «زجاج الليل»: the night, two soft glows in the café's colour, glass cards ---------- */
 
 body {

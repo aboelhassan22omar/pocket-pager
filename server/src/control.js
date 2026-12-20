@@ -275,6 +275,12 @@ export const CONTROL_MIGRATIONS = [
   );
   CREATE INDEX wallet_registrations_serial ON wallet_registrations (serial);
   `,
+  // The card's «بقالنا كتير ما شفناكش» (nudged_at: the last one), and Google Wallet: the card
+  // was offered to this phone's Google Wallet (google_at), so its updates go there too.
+  `
+  ALTER TABLE wallet_passes ADD COLUMN nudged_at INTEGER;
+  ALTER TABLE wallet_passes ADD COLUMN google_at INTEGER;
+  `,
 ];
 
 export const branchDbPath = (brandId, branchId) => `tenants/${brandId}/${branchId}/pager.db`;
@@ -913,6 +919,26 @@ export class ControlStore {
 
   unregisterWalletDevice(deviceId, serial) {
     this.db.prepare('DELETE FROM wallet_registrations WHERE device_id = ? AND serial = ?').run(deviceId, serial);
+  }
+
+  /** The card's «بقالنا كتير» went out now: the card redraws with it (updated_at). */
+  setWalletNudged(serial, at = Date.now()) {
+    this.db.prepare('UPDATE wallet_passes SET nudged_at = ?, updated_at = ? WHERE serial = ?').run(at, at, serial);
+  }
+
+  /** The card was offered to this phone's Google Wallet. */
+  markGoogleWallet(serial, at = Date.now()) {
+    this.db.prepare('UPDATE wallet_passes SET google_at = COALESCE(google_at, ?) WHERE serial = ?').run(at, serial);
+  }
+
+  /** Every card of a branch changed (its place or its message): Wallet fetches them again. */
+  touchBranchPasses(branchId, at = Date.now()) {
+    return this.db.prepare('UPDATE wallet_passes SET updated_at = ? WHERE branch_id = ? RETURNING serial, device_hash, google_at').all(at, branchId);
+  }
+
+  /** True when an iPhone holds this card (registered for its updates). */
+  walletHeld(serial) {
+    return Boolean(this.db.prepare('SELECT 1 FROM wallet_registrations WHERE serial = ? LIMIT 1').get(serial));
   }
 
   /** The cards on this iPhone changed after `since` (ms), for Wallet's "what changed?". */

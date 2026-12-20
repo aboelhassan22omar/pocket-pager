@@ -45,6 +45,7 @@ const FEATURES = [
     save: (v) => ({ deliveryCloseMinutes: Number(v.deliveryCloseMinutes) }),
     drivers: true,
     place: true,
+    placeWarn: 'حدد مكان الفرع على الخريطة عشان العميل يشوف المندوب جاي منين.',
   },
   {
     key: 'posNumbers', icon: 'print', title: 'رقم الفاتورة من سيستم الكاشير',
@@ -85,6 +86,30 @@ const FEATURES = [
       },
     ],
     save: (v) => ({ loyaltyRewardText: v.loyaltyRewardText ?? '', loyaltyEvery: Number(v.loyaltyEvery), loyaltyProduct: v.loyaltyProduct ?? '' }),
+  },
+  {
+    key: 'nudge', icon: 'bell', title: 'فكّر العميل بيك',
+    text: 'لما العميل يعدّي جنب الفرع، كارت الولاء بيظهر على شاشة قفل موبايله. ولو غاب، الكارت بيبعتله رسالة.',
+    on: (b) => b.nudge,
+    body: (on) => ({ nudge: on }),
+    needsFirst: (b) => (!b.toggles.loyalty || b.forcedOff.includes('loyalty') ? 'شغّل «كارت الولاء» الأول، الرسايل بتوصل عليه.' : null),
+    details: (b) => [
+      {
+        name: 'nearText', label: 'لما يبقى قريب من الفرع', value: b.nearText, placeholder: 'انت قريب مننا، تعالى نوّرنا', maxlength: 60,
+        hint: 'بيظهر على شاشة القفل لما يعدّي جنب الفرع. سيبها فاضية للكلام ده.',
+      },
+      {
+        name: 'missText', label: 'لما يغيب', value: b.missText, placeholder: 'بقالنا كتير ما شفناكش، تعالى نوّرنا', maxlength: 60,
+        hint: 'بتوصله كإشعار على الكارت، لو هو وافق من صفحة طلبه.',
+      },
+      {
+        name: 'missDays', label: 'يغيب كام يوم؟', type: 'number', inputmode: 'numeric', dir: 'ltr', value: b.missDays ?? 14,
+        hint: 'من 7 لـ 60. الرسالة بتتكرر كل المدة دي طول ما هو غايب، بالنهار بس.',
+      },
+    ],
+    save: (v) => ({ nearText: v.nearText ?? '', missText: v.missText ?? '', missDays: Number(v.missDays) }),
+    place: true,
+    placeWarn: 'حدد مكان الفرع على الخريطة عشان رسالة «انت قريب» تشتغل.',
   },
   {
     key: 'promo', icon: 'palette', title: 'عرض وهو مستني', forced: 'promo',
@@ -155,7 +180,7 @@ function rowHtml(f, b) {
        ${f.place ? `<button class="link-btn" type="button" data-place>${b.location ? 'مكان الفرع' : 'حدد مكان الفرع'}</button>` : ''}</span>`
     : '';
   // Delivery on, the branch not on the map yet: the customer's map can't draw the way.
-  const warn = on && f.place && !b.location ? '<small class="feat-warn">حدد مكان الفرع على الخريطة عشان العميل يشوف المندوب جاي منين.</small>' : '';
+  const warn = on && f.placeWarn && !b.location ? `<small class="feat-warn">${esc(f.placeWarn)}</small>` : '';
   return `
     <div class="feat ${on ? 'is-on' : ''}" data-key="${f.key}">
       <span class="feat-icon">${icons[f.icon](22)}</span>
@@ -256,6 +281,12 @@ export function openFeatureList(branch, { base, fresh, openDrivers }) {
     if (!input) return;
     const f = FEATURES.find((x) => x.key === input.dataset.toggle);
     const on = input.checked;
+    const first = on ? f.needsFirst?.(b) : null;
+    if (first) {
+      input.checked = false;
+      toast(first, 'error');
+      return;
+    }
     if (on && f.needs?.(b)) {
       input.checked = false;
       details(f, true);

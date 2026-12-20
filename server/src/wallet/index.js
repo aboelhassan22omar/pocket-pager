@@ -9,6 +9,7 @@ import path from 'node:path';
 import { brandTheme, hexToRgb } from '../../public/js/color.js';
 import { deriveKey } from '../cookies.js';
 import { loyaltyEnabled } from '../loyalty.js';
+import { nudgeOf } from '../nudge.js';
 import { PUBLIC_DIR } from '../paths.js';
 import { buildPkpass, loadSigner } from './pkpass.js';
 
@@ -19,11 +20,21 @@ const ICON = path.join(PUBLIC_DIR, 'img/brand/apple-touch-icon-180.png');
 const rgb = (hex) => `rgb(${hexToRgb(hex).join(', ')})`;
 export const newSerial = () => crypto.randomBytes(16).toString('base64url');
 
-/** What the card says, from the branch and the device's points. Pure: tested on its own. */
-export function passJson({ shop, card, serial, authToken, passTypeId, teamId, webServiceURL }) {
+/** «20 ديسمبر»: when the card's message went out (it must change for Wallet to say it again). */
+const dayOf = (ms, tz) => new Intl.DateTimeFormat('ar-EG', { timeZone: tz, day: 'numeric', month: 'long' }).format(ms);
+
+/**
+ * What the card says, from the branch and the device's points. Pure: tested on its own.
+ * `nudge` (nudgeOf): near the branch the card shows on the lock screen with its line; after
+ * `nudgedAt` the back carries the «بقالنا كتير» message, and Wallet says it as a notification.
+ */
+export function passJson({ shop, card, serial, authToken, passTypeId, teamId, webServiceURL, nudge = null, nudgedAt = null, tz = 'Africa/Cairo' }) {
   const theme = brandTheme(shop.accent_color || DEFAULT_ACCENT);
   const every = shop.loyalty_every;
   const per = shop.loyalty_product ? `${every} ${shop.loyalty_product}` : `${every} طلبات`;
+  const news = nudge && nudgedAt
+    ? [{ key: 'news', label: `رسالة من ${shop.name}`, value: `${nudge.miss}\n${dayOf(nudgedAt, tz)}`, changeMessage: nudge.miss }]
+    : [];
   return {
     formatVersion: 1,
     passTypeIdentifier: passTypeId,
@@ -36,6 +47,7 @@ export function passJson({ shop, card, serial, authToken, passTypeId, teamId, we
     foregroundColor: rgb(theme['--text']),
     labelColor: rgb(theme['--accent']),
     sharingProhibited: true,
+    ...(nudge?.place ? { locations: [{ latitude: nudge.place.lat, longitude: nudge.place.lng, relevantText: nudge.near }] } : {}),
     webServiceURL,
     authenticationToken: authToken,
     storeCard: {
@@ -43,6 +55,7 @@ export function passJson({ shop, card, serial, authToken, passTypeId, teamId, we
       secondaryFields: [{ key: 'reward', label: `الهدية كل ${per}`, value: shop.loyalty_reward_text || 'هدية' }],
       auxiliaryFields: [{ key: 'rewards', label: 'هدايا مستنياك', value: card.rewards, changeMessage: 'عندك %@ هدية مستنياك في الكاشير' }],
       backFields: [
+        ...news,
         { key: 'how', label: 'إزاي بتجمع', value: `كل طلب بتستلمه من ${shop.name} بنقطة. لما تكمّل ${every}، الهدية بتظهر على طلبك الجاي وبتاخدها من الكاشير.` },
         { key: 'update', label: 'الكارت', value: 'بيتحدّث لوحده مع كل نقطة. مش محتاج تعمل حاجة.' },
       ],
@@ -93,6 +106,9 @@ export function createWallet({ config, control, tenants, log }) {
         passTypeId: w.passTypeId,
         teamId: config.apple.teamId,
         webServiceURL: `${config.publicUrl}/wallet`,
+        nudge: nudgeOf(shop),
+        nudgedAt: pass.nudged_at ?? null,
+        tz: config.tz,
       }))),
       'icon.png': icon,
       'icon@2x.png': icon,
@@ -144,15 +160,19 @@ export function createWallet({ config, control, tenants, log }) {
     });
   }
 
-  /** A device's points changed at a branch: its card (if it has one) updates on every iPhone. */
-  async function cardChanged(branchId, deviceHash) {
-    const serial = control.touchWalletPass(branchId, deviceHash);
-    if (!serial) return;
+  /** Tells every iPhone holding the card to fetch it again. */
+  async function pushSerial(serial) {
     for (const token of control.walletTokensOfSerial(serial)) {
       const res = await push(token);
       if (res.status === 410) control.dropWalletToken(token);
       else if (res.status !== 200) log.warn({ status: res.status, reason: res.reason }, 'Wallet push failed');
     }
+  }
+
+  /** A device's points changed at a branch: its card (if it has one) updates on every iPhone. */
+  async function cardChanged(branchId, deviceHash) {
+    const serial = control.touchWalletPass(branchId, deviceHash);
+    if (serial) await pushSerial(serial);
   }
 
   return {
@@ -165,6 +185,8 @@ export function createWallet({ config, control, tenants, log }) {
     },
     render,
     cardChanged: (branchId, deviceHash) => cardChanged(branchId, deviceHash).catch((err) => log.warn({ err: err.message }, 'Wallet update failed')),
+    /** The card was already redrawn (touched): its iPhones fetch it again. */
+    pushSerial: (serial) => pushSerial(serial).catch((err) => log.warn({ err: err.message }, 'Wallet update failed')),
     close() {
       session?.close();
     },

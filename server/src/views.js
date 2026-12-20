@@ -206,12 +206,6 @@ export const DEMO_SHARE = {
   description: 'كافيه ديمو شغال بجد: خد رقم من موبايلك، دوس عليه من شاشة الكاشير، وشوف موبايلك بيرن.',
 };
 
-export function appleMeta(config) {
-  const { appId, clipBundleId } = config.apple;
-  if (!appId || !clipBundleId) return '';
-  return `<meta name="apple-itunes-app" content="app-id=${attr(appId)}, app-clip-bundle-id=${attr(clipBundleId)}, app-clip-display=card">`;
-}
-
 export function appleAppSiteAssociation(config) {
   const { teamId, previousTeamId, appBundleId, clipBundleId } = config.apple;
   if (!teamId) return null;

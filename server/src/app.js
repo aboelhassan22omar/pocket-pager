@@ -11,6 +11,9 @@ import { createAlarms } from './alarm.js';
 import { createNotifier } from './notify/index.js';
 import walletRoutes from './routes/wallet.js';
 import { createWallet } from './wallet/index.js';
+import { createGoogleWallet } from './wallet/google.js';
+import { createWallets } from './wallet/wallets.js';
+import { runNudges } from './nudge.js';
 import { PUBLIC_DIR } from './paths.js';
 import { ensureSecrets } from './secrets.js';
 import { createService } from './service.js';
@@ -68,11 +71,13 @@ export async function buildApp(config) {
   const screens = createScreens();
   const notifier = createNotifier({ tenants, config, log: app.log });
   const wallet = createWallet({ config, control, tenants, log: app.log });
-  const service = createService({ control, tenants, bus, notifier, screens, config, log: app.log, wallet });
+  const googleWallet = createGoogleWallet({ config, control, tenants, log: app.log });
+  const wallets = createWallets({ apple: wallet, google: googleWallet, control });
+  const service = createService({ control, tenants, bus, notifier, screens, config, log: app.log, wallet: wallets });
   const packages = createPackages({ config });
   const alarms = createAlarms({ config, control, bus, log: app.log });
   const ownerAlerts = createOwnerAlerts({ control, tenants, screens, config, notifier, bus, log: app.log });
-  const ctx = { config, control, tenants, bus, screens, notifier, service, packages, alarms, ownerAlerts, wallet };
+  const ctx = { config, control, tenants, bus, screens, notifier, service, packages, alarms, ownerAlerts, wallet, googleWallet, wallets };
 
   app.addContentTypeParser(LOGO_TYPES, { parseAs: 'buffer', bodyLimit: LOGO_MAX_BYTES }, (_req, body, done) => {
     done(null, body);
@@ -171,6 +176,12 @@ export async function buildApp(config) {
   const summaries = setInterval(() => {
     runWeeklySummaries({ config, control, tenants, screens, log: app.log }).catch((err) => app.log.error({ err }, 'weekly summary job failed'));
   }, 3600_000);
+  // «بقالنا كتير ما شفناكش» on the loyalty cards (daytime only; see nudge.js).
+  const nudges = setInterval(() => {
+    if (!wallets) return;
+    runNudges({ control, tenants, config, send: wallets.send, log: app.log })
+      .catch((err) => app.log.error({ err }, 'loyalty card messages failed'));
+  }, 1800_000);
   const stopBackups = scheduleBackups({ config, control, tenants, log: app.log });
   app.addHook('onReady', async () => {
     await ensureReview(ctx).catch((err) => app.log.error({ err }, 'review brand failed'));
@@ -185,6 +196,7 @@ export async function buildApp(config) {
     clearInterval(alerts);
     clearInterval(appAlerts);
     clearInterval(summaries);
+    clearInterval(nudges);
     stopBackups();
     notifier.close();
     wallet?.close();
