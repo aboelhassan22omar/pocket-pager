@@ -18,6 +18,8 @@ import {
 import { isTimeZone, randomId } from '../util.js';
 import { barShop, publicOrder } from '../views.js';
 import { brandChannel } from '../bus.js';
+import { slugify } from '../../public/js/slug.js';
+import { SHOP_ID_RE } from '../store.js';
 import { accountPhone, cleanPersonName } from './account.js';
 import { PIN_TAKEN_TEXT, sniffImage, staffPinTaken } from './bar.js';
 
@@ -98,32 +100,44 @@ export default async function superRoutes(app, deps) {
 
     // ---- a new client in one step: brand + first branch + the owner's account ----
 
-    /** The WhatsApp message for the new owner: the apps, how to sign in, the cashier's links. */
+    /**
+     * The WhatsApp message for the new owner: two links only. Their own page (with how to sign
+     * in) and the branch's cashier screen; the QR screen opens from the cashier screen.
+     */
     function welcomeMessage({ brandName, owner, password, branchName, pin, urls }) {
       return [
         `أهلًا ${owner.name ?? ''}، حساب ${brandName} على Pocket Pager جاهز.`,
         '',
-        'نزّل تطبيق الإدارة:',
-        `آيفون: ${config.storeLinks.ios}`,
-        `أندرويد: ${config.storeLinks.android}`,
-        '',
-        'ادخل بـ:',
+        '1) لوحة الإدارة (ليك إنت): تتابع منها الفروع والطلبات، وتغيّر أي حاجة.',
+        `${config.publicUrl}/login`,
         `الموبايل: ${owner.username}`,
         `كلمة السر: ${password}`,
-        `(أو من الكمبيوتر: ${config.publicUrl}/login)`,
         '',
-        `فرع ${branchName}:`,
-        `شاشة الكاشير: ${urls.bar}`,
-        `شاشة الكود قدّام العميل: ${urls.qr}`,
+        `2) شاشة الكاشير (فرع ${branchName}): افتحها على التابلت أو الكمبيوتر اللي عند الكاشير.`,
+        urls.bar,
         `الرقم السري للكاشير: ${pin}`,
+        '',
+        'من شاشة الكاشير افتح «شاشة الكود»: دي اللي بتتحط قدّام العميل، يمسح الكود بموبايله وياخد رقمه.',
       ].join('\n');
+    }
+
+    /** A free link name from the brand's name: "كافيه زد" -> "cafe-zd", then "cafe-zd-2"... */
+    function freeBrandId(name) {
+      let base = slugify(name, 24);
+      if (!SHOP_ID_RE.test(base) || isDemo(base)) base = `brand-${randomId(4).toLowerCase().replace(/[^a-z0-9]/g, '') || 'x'}`;
+      for (let i = 1; i < 100; i += 1) {
+        const id = i === 1 ? base : `${base.slice(0, 24 - String(i).length - 1)}-${i}`;
+        if (!control.getBrand(id) && !control.getBranch(id) && !isDemo(id)) return id;
+      }
+      throw new HttpError(409, 'مش لاقيين اسم لينك فاضي، اكتبه بإيدك', { field: 'brandId' });
     }
 
     s.post('/clients', async (req, reply) => {
       const body = req.body ?? {};
       const ownerName = cleanPersonName(body.ownerName, 'ownerName');
       const phone = accountPhone(body.phone);
-      const brand = provisionBrand(deps, { id: String(body.brandId ?? '').trim().toLowerCase(), name: body.brandName });
+      const typedId = String(body.brandId ?? '').trim().toLowerCase();
+      const brand = provisionBrand(deps, { id: typedId || freeBrandId(String(body.brandName ?? '')), name: body.brandName });
       const branchSlug = String(body.branchSlug ?? '').trim().toLowerCase();
       const branchId = branchSlug ? `${brand.id}-${branchSlug}` : brand.id;
       const pin = /^\d{4,8}$/.test(String(body.pin ?? '')) ? String(body.pin) : String(crypto.randomInt(100000, 1000000));
@@ -397,6 +411,46 @@ export default async function superRoutes(app, deps) {
       control.restoreBrand(brand.id);
       audit(req, 'brand.restore', { brandId: brand.id, detail: { name: brand.name } });
       return { ok: true };
+    });
+
+    // ---- delete for good (only what is already in the trash; a backup is made first) ----
+
+    async function backupFirst(req) {
+      const backup = await runBackup({ ...deps, log: req.log });
+      if (!backup.ok) throw new HttpError(500, 'النسخة الاحتياطية فشلت، فمسحناش حاجة. جرّب تاني');
+      return backup;
+    }
+
+    s.post('/brands/:brand/purge', async (req) => {
+      const brand = control.getBrand(req.params.brand);
+      if (!brand) throw new HttpError(404, 'البراند ده مش موجود');
+      if (isDemo(brand.id)) throw new HttpError(403, 'الديمو مبيتمسحش');
+      if (!brand.deleted_at) throw new HttpError(409, 'انقل البراند لسلة المهملات الأول');
+      if (req.body?.confirm !== brand.id) throw bad('confirm', `اكتب ${brand.id} عشان تأكد`);
+      const backup = await backupFirst(req);
+      const branches = control.branchesOfBrand(brand.id);
+      for (const branch of branches) {
+        bus.emit(channels(branch.id).bar, 'reload', {});
+        tenants.drop(branch.id, brand.id);
+      }
+      fs.rmSync(brandAppDir(config, brand.id), { recursive: true, force: true });
+      control.purgeBrand(brand.id);
+      audit(req, 'brand.purge', { brandId: brand.id, detail: { name: brand.name, branches: branches.length, backupDay: backup.day } });
+      return { ok: true, backupDay: backup.day };
+    });
+
+    s.post('/branches/:branch/purge', async (req) => {
+      const branch = control.getBranch(req.params.branch);
+      if (!branch) throw new HttpError(404, 'الفرع ده مش موجود');
+      if (!branch.deleted_at) throw new HttpError(409, 'انقل الفرع لسلة المهملات الأول');
+      if (control.getBrand(branch.brand_id)?.deleted_at) throw new HttpError(409, 'البراند كله في السلة: امسح البراند نفسه');
+      if (req.body?.confirm !== branch.id) throw bad('confirm', `اكتب ${branch.id} عشان تأكد`);
+      const backup = await backupFirst(req);
+      bus.emit(channels(branch.id).bar, 'reload', {});
+      tenants.drop(branch.id, branch.brand_id);
+      control.purgeBranch(branch.id);
+      audit(req, 'branch.purge', { brandId: branch.brand_id, detail: { name: branch.name, id: branch.id, backupDay: backup.day } });
+      return { ok: true, backupDay: backup.day };
     });
 
     s.post('/branches/:branch/trash', async (req) => {

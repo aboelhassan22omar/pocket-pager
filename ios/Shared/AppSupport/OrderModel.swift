@@ -169,6 +169,8 @@ final class OrderModel: ObservableObject {
         if fresh.isClosed {
             pollTask?.cancel()
             pollTask = nil
+            // Picked up: the point just landed, so the loyalty card goes to Wallet (once).
+            await WalletOffer.offerIfDue(shopId: fresh.shopId, api: api)
         }
     }
 

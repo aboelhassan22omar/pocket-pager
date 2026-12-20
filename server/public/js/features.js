@@ -40,17 +40,17 @@ const FEATURES = [
     body: (on) => ({ manualNumbers: on }),
   },
   {
-    key: 'loyalty', icon: 'gift', title: 'بطاقة الختم', forced: 'loyalty',
-    text: 'ختم مع كل طلب، وهدية لما العميل يكمّل الختمات. بيخلّيه يرجعلك.',
+    key: 'loyalty', icon: 'gift', title: 'كارت الولاء', forced: 'loyalty',
+    text: 'نقطة مع كل طلب، وهدية لما العميل يكمّل النقط. بيخلّيه يرجعلك.',
     on: (b) => b.toggles.loyalty,
     body: (on) => ({ features: { loyalty: on } }),
     needs: (b) => !b.loyaltyRewardText,
     details: (b) => [
       { name: 'loyaltyRewardText', label: 'الهدية إيه؟', value: b.loyaltyRewardText, placeholder: 'مثلًا: مشروب ببلاش', maxlength: 60, hint: 'الكلام ده العميل بيشوفه بالظبط.' },
-      { name: 'loyaltyEvery', label: 'بعد كام ختم؟', type: 'number', inputmode: 'numeric', dir: 'ltr', value: b.loyaltyEvery, hint: 'رقم من 2 لـ 20. مثلًا 5: الطلب السادس هدية.' },
+      { name: 'loyaltyEvery', label: 'بعد كام نقطة؟', type: 'number', inputmode: 'numeric', dir: 'ltr', value: b.loyaltyEvery, hint: 'رقم من 2 لـ 20. مثلًا 5: الطلب السادس هدية.' },
       {
         name: 'loyaltyProduct', label: 'على منتج واحد بس؟ (اختياري)', value: b.loyaltyProduct ?? '', placeholder: 'مثلًا: لاتيه', maxlength: 40,
-        hint: 'سيبها فاضية والختم يبقى مع أي طلب.',
+        hint: 'سيبها فاضية والنقطة تبقى مع أي طلب.',
       },
     ],
     save: (v) => ({ loyaltyRewardText: v.loyaltyRewardText ?? '', loyaltyEvery: Number(v.loyaltyEvery), loyaltyProduct: v.loyaltyProduct ?? '' }),
@@ -87,7 +87,7 @@ const FEATURES = [
     save: (v) => ({ googlePlaceId: v.googlePlaceId ?? '' }),
   },
   {
-    key: 'messageBox', icon: 'chat', title: 'رسالة للإدارة',
+    key: 'messageBox', icon: 'chat', title: 'شكوى أو اقتراح',
     text: 'العميل يكتبلك شكوى أو اقتراح من غير ما الكاشير يشوفها. بتوصلك في «التحليلات».',
     on: (b) => b.messageBox,
     body: (on) => ({ messageBox: on }),

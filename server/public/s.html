@@ -18,6 +18,7 @@
   <script type="module" src="/js/customer.js"></script>
 </head>
 <body>
+  <div class="glass-bg" aria-hidden="true"><i></i><i></i></div>
   <div id="splash" class="splash" aria-live="polite">
     <div class="splash-logo" id="splash-logo"></div>
     <p class="splash-name" id="splash-name"></p>
@@ -28,35 +29,45 @@
 
     <div id="others" class="others" hidden></div>
 
-    <article id="card" class="card" data-status="preparing" aria-live="polite">
-      <header class="card-head">
-        <span class="card-app" data-t="card_app">ORDER TRACKER</span>
-        <span class="card-when" id="card-when">دلوقتي</span>
-      </header>
-      <div class="card-brand">
-        <span class="card-logo" id="card-logo"></span>
-        <h1 class="card-shop" id="card-shop"></h1>
+    <header class="shop-bar">
+      <span class="card-logo" id="card-logo"></span>
+      <h1 class="card-shop" id="card-shop"></h1>
+      <span class="card-when" id="card-when">دلوقتي</span>
+    </header>
+
+    <article id="card" class="card ticket" data-status="preparing" aria-live="polite">
+      <div class="tk-top">
+        <span class="tk-ring" aria-hidden="true"></span>
+        <span class="tk-ring" aria-hidden="true"></span>
+        <p class="card-label" data-t="order_label">رقم الطلب</p>
+        <p class="card-number num" id="card-number">--</p>
+        <p class="card-receipt" id="card-receipt" hidden></p>
       </div>
-      <p class="card-label" data-t="order_label">رقم الطلب</p>
-      <p class="card-number num" id="card-number">--</p>
-      <p class="card-receipt" id="card-receipt" hidden></p>
-      <p class="card-status">
-        <span class="card-icon" id="card-icon"></span>
-        <span id="card-message"></span>
-      </p>
-      <div class="card-driver" id="card-driver" hidden>
-        <a class="btn btn-primary btn-block call-driver" id="call-driver" href="#"><span id="call-icon" aria-hidden="true"></span><span data-t="delivery_call">اتصل بالمندوب</span></a>
+      <span class="tk-tear" aria-hidden="true"></span>
+      <div class="tk-bottom">
+        <p class="card-status">
+          <span class="card-icon" id="card-icon"></span>
+          <span id="card-message"></span>
+        </p>
+        <p class="card-queue" id="card-queue" hidden></p>
+        <ol class="tk-steps" id="card-steps" aria-label="مراحل الطلب">
+          <li data-step="1">اتسجّل</li>
+          <li data-step="2">بيتحضّر</li>
+          <li data-step="3" id="step-last">جاهز</li>
+        </ol>
+        <div class="card-driver" id="card-driver" hidden>
+          <a class="btn btn-primary btn-block call-driver" id="call-driver" href="#"><span id="call-icon" aria-hidden="true"></span><span data-t="delivery_call">اتصل بالمندوب</span></a>
+        </div>
+        <section id="review" class="review" hidden aria-live="polite"></section>
       </div>
-      <p class="card-queue" id="card-queue" hidden></p>
-      <div class="card-promo" id="card-promo" hidden></div>
-      <div class="progress" aria-hidden="true"><span></span></div>
     </article>
 
-    <button id="enable" class="btn btn-primary btn-block enable" type="button" data-t="enable">فعّل التنبيه</button>
+    <div class="card-promo" id="card-promo" hidden></div>
+
+    <button id="enable" class="btn btn-primary btn-block enable" type="button"><span class="enable-icon" id="enable-icon" aria-hidden="true"></span><span id="enable-label" data-t="enable">فعّل التنبيه</span></button>
+    <p id="enable-hint" class="hint enable-hint" data-t="enable_hint">دوسة واحدة، وموبايلك هيرن حتى لو قفلت الشاشة</p>
     <p id="ios-hint" class="hint" hidden data-t="ios_hint">على الآيفون دوس «فعّل التنبيه» وسيب الصفحة دي مفتوحة في Safari، وهترن حتى لو قفلت الشاشة.</p>
     <div id="push-hint" class="push-hint" role="note" hidden></div>
-    <section id="review" class="review" hidden aria-live="polite"></section>
-
     <section id="loyalty" class="loyalty" hidden aria-live="polite"></section>
 
     <button id="share" class="btn btn-block share" type="button" hidden><span id="share-icon" aria-hidden="true"></span><span id="share-label" data-t="share">شارك الطلب مع اللي معاك</span></button>
@@ -89,10 +100,21 @@
   </main>
 
   <section id="ready" class="ready" hidden aria-live="assertive">
-    <div class="ready-mark" id="ready-mark"></div>
-    <h2 class="ready-title" id="ready-title">طلبك جاهز</h2>
-    <p class="ready-number num" id="ready-number"></p>
-    <p class="ready-message" id="ready-message"></p>
+    <span class="ready-ring" aria-hidden="true"></span>
+    <span class="ready-ring" aria-hidden="true"></span>
+    <p class="ready-shop" id="ready-shop"></p>
+    <article class="ticket ready-ticket">
+      <div class="tk-top">
+        <p class="card-label" data-t="order_label">رقم الطلب</p>
+        <p class="ready-number num" id="ready-number"></p>
+        <span class="ready-stamp" id="ready-mark"></span>
+      </div>
+      <span class="tk-tear" aria-hidden="true"></span>
+      <div class="tk-bottom">
+        <h2 class="ready-title" id="ready-title">طلبك جاهز</h2>
+        <p class="ready-message" id="ready-message"></p>
+      </div>
+    </article>
     <p class="ready-hint" id="ready-hint" data-t="ready_hint">المس الشاشة عشان توقّف التنبيه</p>
   </section>
 
@@ -103,7 +125,7 @@
       <span class="sound-icon" id="sound-icon" aria-hidden="true"></span>
       <h2 class="sound-title" id="sound-title">خلّي موبايلك يرن لما طلبك يجهز</h2>
       <p class="sound-text" data-t="sound_text">دوسة واحدة بس، والموبايل هيرن حتى لو قفلت الشاشة.</p>
-      <button id="sound-on" class="btn btn-primary btn-block sound-on" type="button" data-t="sound_button">شغّل الرنّة</button>
+      <button id="sound-on" class="btn btn-primary btn-block sound-on" type="button" data-t="sound_button">فعّل التنبيه</button>
     </div>
   </section>
 </body>

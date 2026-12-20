@@ -56,7 +56,7 @@ export function validateLiveActivity(payload) {
   return { token, app };
 }
 
-export default async function customerRoutes(app, { config, control, tenants, bus, notifier, service, screens, alarms }) {
+export default async function customerRoutes(app, { config, control, tenants, bus, notifier, service, screens, alarms, wallet }) {
   // The QR a POS prints on each receipt: /r/<branch>/<static key>/<receipt number>. Opens that
   // receipt's order: the one already open (another phone scanned it), or a new one with the
   // receipt's number.
@@ -179,7 +179,8 @@ export default async function customerRoutes(app, { config, control, tenants, bu
       if (!loyaltyEnabled(shop)) return { enabled: false };
       const token = readDeviceToken(req, req.ctx.branch.id);
       const hash = token ? hashDevice(config, req.ctx.branch.id, token) : null;
-      return { enabled: true, ...loyaltyView(shop, req.ctx.store.loyaltyCard(hash)) };
+      // wallet: an Apple Wallet card can be offered to this phone (only once it has taken a number).
+      return { enabled: true, ...loyaltyView(shop, req.ctx.store.loyaltyCard(hash)), wallet: Boolean(wallet && hash && req.ctx.store.hasLoyaltyDevice(hash)) };
     });
 
     // A phone opened this order from its own QR (order QR mode, or the receipt). The first

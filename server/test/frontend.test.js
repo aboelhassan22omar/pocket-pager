@@ -58,7 +58,7 @@ function fakeDocument({ own = false } = {}) {
 describe('pages', () => {
   for (const page of PAGES) {
     test(`${page} is Arabic RTL`, () => {
-      assert.match(read(page), /<html lang="ar" dir="rtl"( class="pp")?( data-bs-theme="dark")?>/);
+      assert.match(read(page), /<html lang="ar" dir="rtl"( class="pp")?( data-bs-theme="dark")?( data-look="glass")?>/);
     });
 
     test(`${page} mounts Powered by AUREXIS`, () => {

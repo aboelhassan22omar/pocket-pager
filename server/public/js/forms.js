@@ -133,6 +133,7 @@ export function openForm({ title, intro = '', fields = [], submit = 'حفظ', da
       error.scrollIntoView({ block: 'nearest' });
       const field = err.data?.field && form.elements[err.data.field];
       field?.setAttribute('aria-invalid', 'true');
+      field?.closest('details')?.setAttribute('open', '');
       field?.focus();
     } finally {
       button.disabled = false;

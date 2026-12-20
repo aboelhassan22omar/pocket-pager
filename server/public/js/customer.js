@@ -167,6 +167,8 @@ function render() {
 
   const closed = CLOSED.includes(order.status);
   $('enable').hidden = closed || order.status === 'ready';
+  $('enable-hint').hidden = $('enable').hidden || $('enable').classList.contains('is-on');
+  renderSteps();
   $('ios-hint').hidden = closed || order.status === 'ready' || !isIOS(navigator) || isStandalone();
   $('share').hidden = closed || order.status === 'ready' || !shop?.orderShare;
   renderPushHint();
@@ -182,6 +184,15 @@ function render() {
   else hideReady();
   renderLockScreen();
   renderSoundGate();
+}
+
+// The three steps under the number: اتسجّل ← بيتحضّر ← جاهز (or «في الطريق» for a delivery).
+function renderSteps() {
+  const at = { preparing: 2, out_for_delivery: 3 }[order.status];
+  $('card-steps').hidden = !at;
+  if (!at) return;
+  $('card-steps').dataset.at = String(at);
+  $('step-last').textContent = order.type === 'delivery' ? 'في الطريق' : 'جاهز';
 }
 
 // Delivery: who is bringing it and a button to call them, only while it is on its way.
@@ -261,10 +272,31 @@ async function loadLoyalty() {
   try {
     const card = await api(`${branchApi}/loyalty`, { headers: deviceHeaders() });
     loyalty = card.enabled ? card : null;
+    walletReady = Boolean(card.wallet);
   } catch {
     loyalty = null;
   }
   renderLoyalty();
+  offerWallet();
+}
+
+// Apple Wallet: on an iPhone, once the card has its first point, the card file opens by itself
+// (once per branch) and iOS shows its own «Add» sheet over the page. No button: after that the
+// card updates itself in Wallet with every point.
+let walletReady = false;
+const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const walletKey = () => `pp:wallet:${branchApi}`;
+
+function offerWallet() {
+  if (!walletReady || !isIos || !loyalty || (loyalty.stamps < 1 && loyalty.rewards < 1)) return;
+  try {
+    if (localStorage.getItem(walletKey())) return;
+    localStorage.setItem(walletKey(), String(Date.now()));
+  } catch {
+    return; // no storage: it would open on every visit
+  }
+  // A moment for the new point to show on the page first.
+  setTimeout(() => location.assign(`${branchApi}/wallet.pkpass`), 1500);
 }
 
 // After pickup, every customer gets the Google button (no review gating; see review.js).
@@ -340,9 +372,10 @@ function renderNote() {
 // The full screen: «طلبك جاهز» (green), or «طلبك خرج» for a delivery that just left.
 function showReady(kind) {
   $('ready').dataset.kind = kind;
-  $('ready-mark').innerHTML = kind === 'out' ? icons.scooter(72) : icons.check(72);
+  $('ready-mark').innerHTML = kind === 'out' ? icons.scooter(34) : `${esc(t('ready_stamp'))} ${icons.check(22)}`;
   $('ready-title').textContent = t(kind === 'out' ? 'out_title' : 'ready_title');
   $('ready-number').textContent = label(order);
+  $('ready-shop').textContent = order.shopName;
   $('ready-message').textContent = order.message;
   $('ready').hidden = false;
   document.body.classList.toggle('is-ready', kind === 'ready');
@@ -473,6 +506,7 @@ function connect() {
   events.addEventListener('loyalty', (e) => {
     loyalty = JSON.parse(e.data);
     renderLoyalty();
+    offerWallet();
   });
   events.addEventListener('renotify', (e) => {
     const next = JSON.parse(e.data);
@@ -565,7 +599,7 @@ function onEnable() {
   chime.play('soft');
   keepAwake();
   button.disabled = true;
-  button.textContent = t('enable_working');
+  $('enable-label').textContent = t('enable_working');
 
   permission
     .then(subscribePush)
@@ -573,7 +607,9 @@ function onEnable() {
     .then((pushed) => {
       pushOn = pushed;
       button.classList.add('is-on');
-      button.textContent = pushed ? t('enable_on') : t('enable_page');
+      $('enable-label').textContent = pushed ? t('enable_on') : t('enable_page');
+      $('enable-icon').innerHTML = icons.check(20);
+      $('enable-hint').hidden = true;
       renderPushHint();
     });
 }
@@ -599,7 +635,9 @@ function markEnabled() {
   const button = $('enable');
   if (!pushOn || !soundPrimed || button.disabled) return;
   button.classList.add('is-on');
-  button.textContent = t('enable_on');
+  $('enable-label').textContent = t('enable_on');
+  $('enable-icon').innerHTML = icons.check(20);
+  $('enable-hint').hidden = true;
 }
 
 // ---------- «شارك الطلب» ----------
@@ -885,6 +923,7 @@ async function boot() {
 
   $('enable').addEventListener('click', onEnable);
   $('share-icon').innerHTML = icons.share(18);
+  $('enable-icon').innerHTML = icons.bell(22);
   $('share').addEventListener('click', onShare);
   autoSubscribe();
   // Android: hold the page for the locked phone now if the browser lets it (a tap earlier on

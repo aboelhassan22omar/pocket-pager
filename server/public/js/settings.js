@@ -397,7 +397,7 @@ async function boot() {
   $('back').href = `/bar/${encodeURIComponent(shopId)}`;
   $('back').innerHTML = icons.back(22);
   $('download-static').href = `${base}/qr.svg?kind=static&download=1`;
-  $('download-static').innerHTML = `${icons.download()}<span>نزّل الكود الثابت (SVG)</span>`;
+  $('download-static').innerHTML = `${icons.download()}<span>نزّل الكود الثابت للطباعة</span>`;
   $('logout').innerHTML = `${icons.logout()}<span>خروج من الجهاز ده</span>`;
   $('day-start').innerHTML = Array.from({ length: 13 }, (_, h) => `<option value="${h}">${hourLabel(h)}</option>`).join('');
   renderShop();

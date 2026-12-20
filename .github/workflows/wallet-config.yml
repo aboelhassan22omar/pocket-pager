@@ -1,0 +1,95 @@
+name: Wallet config
+
+# Manual: puts the Apple Wallet card's signing key and certificate on the server and writes the
+# Wallet values into the server .env (the customers' loyalty card «كارت الولاء» in Apple Wallet).
+# Secrets (made with `node server/scripts/wallet-cert.js`, see the Apple folder's steps):
+#   WALLET_KEY_PEM    contents of wallet-key.pem
+#   WALLET_CERT_PEM   contents of wallet-cert.pem (the Pass Type ID certificate, as PEM)
+# Apple's WWDR G4 intermediate is public: it is fetched from apple.com here.
+on:
+  workflow_dispatch:
+    inputs:
+      pass_type_id:
+        description: Pass Type ID (developer.apple.com > Identifiers > Pass Type IDs)
+        required: true
+        default: pass.cc.aurexis.pager
+
+permissions:
+  contents: read
+
+jobs:
+  apply:
+    name: Wallet config - Apply on production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL }}
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+      PASS_TYPE_ID: ${{ inputs.pass_type_id }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate input
+        run: |
+          id=$(printf '%s' "$PASS_TYPE_ID" | tr -d '[:space:]')
+          [[ "$id" =~ ^pass\.[A-Za-z0-9.-]{3,120}$ ]] || { echo "::error::pass_type_id must look like pass.cc.aurexis.pager"; exit 1; }
+          echo "CLEAN_PASS_TYPE_ID=$id" >> "$GITHUB_ENV"
+
+      - name: Check the key and certificate
+        env:
+          WALLET_KEY_PEM: ${{ secrets.WALLET_KEY_PEM }}
+          WALLET_CERT_PEM: ${{ secrets.WALLET_CERT_PEM }}
+        run: |
+          [ -n "$WALLET_KEY_PEM" ] || { echo "::error::secret WALLET_KEY_PEM is not set"; exit 1; }
+          [ -n "$WALLET_CERT_PEM" ] || { echo "::error::secret WALLET_CERT_PEM is not set"; exit 1; }
+          printf '%s\n' "$WALLET_CERT_PEM" > "$RUNNER_TEMP/cert.pem"
+          printf '%s\n' "$WALLET_KEY_PEM" > "$RUNNER_TEMP/key.pem"
+          subject=$(openssl x509 -in "$RUNNER_TEMP/cert.pem" -noout -subject)
+          echo "$subject"
+          echo "$subject" | grep -q "$CLEAN_PASS_TYPE_ID" || { echo "::error::the certificate is not for $CLEAN_PASS_TYPE_ID"; exit 1; }
+          [ "$(openssl x509 -in "$RUNNER_TEMP/cert.pem" -noout -pubkey | openssl sha256)" = "$(openssl pkey -in "$RUNNER_TEMP/key.pem" -pubout | openssl sha256)" ] \
+            || { echo "::error::the key does not belong to this certificate"; exit 1; }
+          openssl x509 -in "$RUNNER_TEMP/cert.pem" -noout -enddate
+          curl -fsS https://www.apple.com/certificateauthority/AppleWWDRCAG4.cer | openssl x509 -inform der -out "$RUNNER_TEMP/wwdr.pem"
+          openssl verify -partial_chain -CAfile "$RUNNER_TEMP/wwdr.pem" "$RUNNER_TEMP/cert.pem"
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$SSH_PRIVATE_KEY" ] || [ -z "$DEPLOY_PATH" ]; then
+            echo "::error::SSH_HOST, SSH_USER, SSH_PRIVATE_KEY and vars.DEPLOY_PATH are required"
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          {
+            echo "Host prod"
+            echo "  HostName $SSH_HOST"
+            echo "  User $SSH_USER"
+            echo "  Port ${SSH_PORT:-22}"
+            echo "  IdentityFile ~/.ssh/deploy_key"
+            echo "  IdentitiesOnly yes"
+          } > ~/.ssh/config
+
+      - name: Apply Wallet settings
+        run: |
+          scp deploy/remote-wallet.sh "prod:$DEPLOY_PATH/"
+          # The key goes over stdin, never on a command line.
+          # shellcheck disable=SC2029
+          cat "$RUNNER_TEMP/key.pem" "$RUNNER_TEMP/cert.pem" "$RUNNER_TEMP/wwdr.pem" | ssh prod \
+            "bash '$DEPLOY_PATH/remote-wallet.sh' '$DEPLOY_PATH' '$CLEAN_PASS_TYPE_ID'"
+
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/key.pem" "$RUNNER_TEMP/cert.pem" "$RUNNER_TEMP/wwdr.pem"

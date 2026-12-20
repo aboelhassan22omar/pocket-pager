@@ -15,7 +15,7 @@ For restaurant and café owners
 
 Features that sell more
 • Delivery with your own drivers: guests follow the order to their door.
-• Stamp card: a stamp per order and a gift after a few, no paper cards.
+• Loyalty card: a point per order and a gift after a few, no paper cards. On iPhone it goes into Apple Wallet by itself.
 • A promo while guests wait, under their order number.
 • Google review after pickup.
 • POS link and a QR code on the receipt.

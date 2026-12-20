@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-bs-theme="dark">
+<html lang="ar" dir="rtl" data-bs-theme="dark" data-look="glass">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -15,11 +15,13 @@
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/admin.css">
   <link rel="stylesheet" href="/css/owner.css">
+  <link rel="stylesheet" href="/css/glass.css">
   <script type="module" src="/js/powered.js"></script>
   <script type="module" src="/js/brand.js"></script>
 </head>
 <body data-powered="inline">
   <div id="login-root"></div>
+  <div class="glass-bg" aria-hidden="true"><i></i><i></i></div>
 
   <div id="app" class="owner" hidden>
     <header class="owner-bar sticky-top">
@@ -37,6 +39,7 @@
       <section class="owner-pane" id="pane-branches" data-pane="branches" aria-labelledby="h-branches">
         <div id="plan-banner"></div>
         <div id="welcome"></div>
+        <div id="today" class="today" aria-label="النهارده في كل الفروع"></div>
         <div class="dash-head" id="branches-head" hidden>
           <h2 id="h-branches">فروعك</h2>
           <div class="actions">
@@ -44,7 +47,6 @@
             <button class="btn btn-primary btn-sm" id="add-branch" type="button">ضيف فرع</button>
           </div>
         </div>
-        <div id="today" class="today" aria-label="النهارده في كل الفروع"></div>
         <div id="branches"></div>
       </section>
 
@@ -70,7 +72,7 @@
       <section class="owner-pane" data-pane="account" aria-labelledby="h-account" hidden>
         <div class="dash-head"><h2 id="h-ring">صوت الرنة</h2></div>
         <div id="ring-body" class="stack-lg"></div>
-        <div class="dash-head"><h2 id="h-texts">الكلام اللي العميل بيشوفه</h2></div>
+        <div class="dash-head"><h2 id="h-texts">كلام صفحة العميل</h2></div>
         <div id="texts-body" class="stack-lg"></div>
         <div class="dash-head"><h2 id="h-account">حسابي</h2></div>
         <div id="account-body" class="stack-lg"></div>

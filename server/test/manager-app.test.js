@@ -41,9 +41,10 @@ describe('the managers’ app: accounts by Aurexis, never signed out, live, aler
     client1 = res.data;
     assert.equal(client1.branchId, 'nour-maadi');
     assert.equal(client1.username, '01055556666');
-    for (const part of ['apps.apple.com', 'play.google.com', client1.username, client1.password, client1.urls.bar, client1.pin]) {
+    for (const part of ['/login', client1.username, client1.password, client1.urls.bar, client1.pin]) {
       assert.ok(client1.message.includes(part), part);
     }
+    assert.equal((client1.message.match(/https?:\/\//g) ?? []).length, 2, 'two links only: the owner\'s page and the cashier screen');
     const again = await su.post('/api/super/clients', { brandName: 'x', brandId: 'nour', ownerName: 'سامي', phone: '01055556667' });
     assert.equal(again.status, 409);
 

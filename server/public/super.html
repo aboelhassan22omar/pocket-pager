@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" class="pp" data-bs-theme="dark">
+<html lang="ar" dir="rtl" class="pp" data-bs-theme="dark" data-look="glass">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -16,44 +16,53 @@
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/pp-tokens.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/glass.css">
   <script type="module" src="/js/powered.js"></script>
   <script type="module" src="/js/super.js"></script>
 </head>
 <body data-powered="inline">
   <div id="login-root"></div>
 
+  <div class="glass-bg" aria-hidden="true"><i></i><i></i></div>
   <div id="app" hidden>
     <header class="topbar">
       <h1 class="pp-title"><img src="/img/brand/app-tile.svg" alt="" width="28" height="28">لوحة الإدارة</h1>
       <nav>
-        <button class="btn btn-primary btn-sm" id="new-client" type="button">عميل جديد</button>
-        <button class="btn btn-sm" id="new-brand" type="button">براند جديد</button>
         <button class="icon-link trash-link" id="trash" type="button" aria-label="سلة المهملات" title="سلة المهملات"></button>
         <button class="icon-link" id="logout" type="button" aria-label="خروج" title="خروج"></button>
       </nav>
     </header>
-
+    <nav class="super-tabs" aria-label="الأقسام" data-super-tabs>
+      <button type="button" data-tab="home">الرئيسية</button>
+      <button type="button" data-tab="brands">البراندات</button>
+      <button type="button" data-tab="activity">النشاط</button>
+    </nav>
     <main class="dash">
-      <section class="live" aria-labelledby="h-live">
-        <div class="dash-head">
-          <h2 id="h-live">دلوقتي</h2>
-          <p class="sub" id="demo-link"></p>
+      <div data-pane="home">
+        <section class="live" aria-labelledby="h-live">
+          <div class="dash-head">
+            <h2 id="h-live">دلوقتي</h2>
+            <p class="sub" id="demo-link"></p>
+          </div>
+          <div class="live-grid" id="live"></div>
+        </section>
+        <section class="attention" aria-labelledby="h-attention">
+          <h2 id="h-attention">محتاج منك</h2>
+          <ul id="attention"></ul>
+          <div class="backup-line">
+            <p class="muted small" id="backup-line"></p>
+            <button class="btn btn-sm btn-quiet" id="backup-now" data-act="backup" type="button">اعمل نسخة دلوقتي</button>
+          </div>
+        </section>
+      </div>
+      <div data-pane="brands" hidden>
+        <div class="brand-search">
+          <input class="form-control" id="brand-search" type="search" placeholder="دوّر باسم البراند أو الفرع أو الموبايل" aria-label="دوّر على براند" autocomplete="off">
+          <p class="muted small" id="brand-count"></p>
         </div>
-        <div class="live-grid" id="live"></div>
-      </section>
-
-      <section class="attention" aria-labelledby="h-attention">
-        <h2 id="h-attention">محتاج منك</h2>
-        <ul id="attention"></ul>
-        <div class="backup-line">
-          <p class="muted small" id="backup-line"></p>
-          <button class="btn btn-sm btn-quiet" id="backup-now" data-act="backup" type="button">اعمل نسخة دلوقتي</button>
-        </div>
-      </section>
-
-      <div id="brands"></div>
-
-      <section class="activity" aria-labelledby="h-activity">
+        <div id="brands"></div>
+      </div>
+      <section class="activity" data-pane="activity" aria-labelledby="h-activity" hidden>
         <div class="dash-head">
           <h2 id="h-activity">آخر العمليات</h2>
           <label class="check"><input type="checkbox" id="show-logins"> اعرض تسجيلات الدخول</label>
@@ -62,6 +71,7 @@
         <button class="btn btn-sm btn-quiet" id="activity-more" type="button" hidden>اعرض أكتر</button>
       </section>
     </main>
+    <button class="new-client-fab" id="new-client" type="button"><span aria-hidden="true">+</span>عميل جديد</button>
   </div>
 </body>
 </html>

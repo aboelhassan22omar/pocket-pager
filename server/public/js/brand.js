@@ -125,15 +125,26 @@ function firstTab() {
 }
 
 /** Today in every branch together, above the cards. */
-function todayHtml(branches, { renewals = true } = {}) {
+function greeting(name) {
+  const h = new Date().getHours();
+  const hi = h >= 5 && h < 12 ? 'صباح الخير' : 'مساء الخير';
+  return name ? `${hi} يا ${name}` : hi;
+}
+
+/** Today in every branch together: one big number and three small tiles, above the branches. */
+function todayHtml(branches, { renewals = true, name = '' } = {}) {
   const sum = (k) => branches.reduce((n, b) => n + (b[k] ?? 0), 0);
   const open = branches.filter((b) => b.screens > 0).length;
   const late = sum('lateToday');
   return `
-    <div class="today-tile"><span>طلبات النهارده</span><strong class="num">${sum('ordersToday')}</strong></div>
+    <p class="today-hi">${esc(greeting(name))}</p>
+    <div class="today-hero">
+      <span>طلبات النهارده</span>
+      <strong class="num">${sum('ordersToday')}</strong>
+    </div>
     <div class="today-tile"><span>مفتوح دلوقتي</span><strong class="num">${sum('openNow')}</strong></div>
     <div class="today-tile"><span>متأخر</span><strong class="num ${late ? 'is-alert' : ''}">${late}</strong></div>
-    <p class="today-note"><span class="dot" data-online="${open > 0}"></span>الكاشير مفتوح في ${open} من ${branches.length} ${branches.length === 1 ? 'فرع' : 'فروع'}</p>
+    <div class="today-tile"><span>الكاشير فاتح</span><strong class="num">${open}/${branches.length}</strong></div>
     ${renewals ? renewalsDueHtml(branches) : ''}`;
 }
 
@@ -165,25 +176,57 @@ function render() {
   const owner = data.owner.role === 'owner';
   $('plan-banner').innerHTML = planBannerHtml(data);
   $('welcome').innerHTML = welcomeHtml(data);
-  // One branch: its card already says it all.
-  $('today').innerHTML = data.branches.length > 1 ? todayHtml(data.branches, { renewals: !data.brand.selfServe }) : '';
+  setHtml($('today'), data.branches.length ? todayHtml(data.branches, { renewals: !data.brand.selfServe, name: firstName(who) }) : '');
   $('branches-head').hidden = !owner || data.demo;
   // Aurexis adds branches; a self-serve brand (SIGNUP=on) adds its own.
   $('add-branch').hidden = !data.brand.selfServe;
   renderAccount();
   for (const id of ['h-ring', 'ring-body', 'h-texts', 'texts-body']) $(id).hidden = !owner;
   const now = Date.now();
-  $('branches').innerHTML = data.branches.length
-    ? `<div class="cards">${data.branches.map((b) => branchCardHtml(b, {
-      now,
-      extra: data.brand.selfServe ? '' : renewalHtml(b.plan, b.lastPayment),
-      actions: `<button class="btn btn-sm btn-primary" data-act="links" data-branch="${esc(b.id)}" type="button">اللينكات والرقم السري</button>
-        <button class="btn btn-sm" data-act="features" data-branch="${esc(b.id)}" type="button">الخصائص</button>
-        <button class="btn btn-sm" data-act="staff" data-branch="${esc(b.id)}" type="button">الكاشيرية</button>
+  const single = data.branches.length === 1;
+  setHtml($('branches'), data.branches.length
+    ? `<div class="branch-rows">${data.branches.map((b) => `
+      <details class="branch-row" data-branch-row="${esc(b.id)}"${single || openRows.has(b.id) ? ' open' : ''}>
+        ${branchRowSummary(b)}
+        ${branchCardHtml(b, {
+    now,
+    extra: data.brand.selfServe ? '' : renewalHtml(b.plan, b.lastPayment),
+    actions: `<button class="btn btn-sm btn-primary" data-act="links" data-branch="${esc(b.id)}" type="button">تشغيل الفرع</button>
+        <button class="btn btn-sm" data-act="features" data-branch="${esc(b.id)}" type="button">المميزات</button>
+        <button class="btn btn-sm" data-act="staff" data-branch="${esc(b.id)}" type="button">الكاشيرز</button>
         ${b.delivery ? `<button class="btn btn-sm" data-act="drivers" data-branch="${esc(b.id)}" type="button">المناديب</button>` : ''}
-        ${owner ? `<button class="btn btn-sm btn-quiet" data-act="rename" data-branch="${esc(b.id)}" type="button">غيّر الاسم</button>` : ''}`,
-    })).join('')}</div>`
-    : '<p class="empty-note">لسه مفيش فروع. دوس «ضيف فرع» فوق.</p>';
+        ${owner ? `<button class="btn btn-sm btn-quiet" data-act="rename" data-branch="${esc(b.id)}" type="button">اسم الفرع</button>` : ''}`,
+  })}
+      </details>`).join('')}</div>`
+    : '<p class="empty-note">لسه مفيش فروع. دوس «ضيف فرع» فوق.</p>');
+}
+
+// A branch closed: its name, today's orders and whether the cashier is open. A tap opens it.
+// Which rows are open stays across the live refreshes.
+const openRows = new Set();
+
+const firstName = (who) => (/^\d+$/.test(String(who ?? '')) ? '' : String(who ?? '').trim().split(/\s+/)[0]);
+
+function branchRowSummary(b) {
+  const on = b.screens > 0;
+  const parts = [`${b.ordersToday ?? 0} طلب`, `${b.openNow ?? 0} مفتوح`];
+  if (b.lateToday) parts.push(`${b.lateToday} متأخر`);
+  return `
+    <summary>
+      <span class="branch-row-mark" aria-hidden="true">${esc([...String(b.name).trim()][0] ?? '•')}</span>
+      <span class="branch-row-name"><strong>${esc(b.name)}</strong><span class="muted small">${esc(parts.join(' · '))}</span></span>
+      <span class="branch-row-state" data-on="${on}"><span class="dot"></span>${on ? 'شغّال' : 'الكاشير مقفول'}</span>
+      <span class="chev" aria-hidden="true"></span>
+    </summary>`;
+}
+
+// The page refreshes live: a part is redrawn only when its content changed, so a button never
+// disappears under a finger.
+const drawn = new WeakMap();
+function setHtml(el, html) {
+  if (drawn.get(el) === html) return;
+  drawn.set(el, html);
+  el.innerHTML = html;
 }
 
 // ---------- what customers read, in the brand's own words ----------
@@ -194,7 +237,7 @@ function renderTexts() {
   const changed = Object.keys(brandTexts).length;
   $('texts-body').innerHTML = `
     <div class="creds texts-card">
-      <p>كل جملة بتظهر للعميل في صفحة طلبه تقدر تكتبها بطريقتك: اسم بطاقة الختم، سؤال التقييم، الزراير، رسالة الطابور... في كل الفروع.</p>
+      <p>كل جملة بتظهر للعميل في صفحة طلبه تقدر تكتبها بطريقتك: اسم كارت الولاء، سؤال التقييم، الزراير، رسالة الطابور... في كل الفروع.</p>
       <p class="muted small">${changed ? `غيّرت ${changed} ${changed === 1 ? 'جملة' : changed === 2 ? 'جملتين' : 'جمل'}، والباقي بالكلام الأصلي.` : 'كله بالكلام الأصلي دلوقتي.'}
         رسايل «بيتحضّر» و«جاهز» بتتغيّر من إعدادات كل فرع.</p>
       ${data.demo ? '' : '<button class="btn btn-primary" data-act="texts" type="button">عدّل الكلام</button>'}
@@ -212,7 +255,7 @@ async function loadTexts() {
 
 function openTexts() {
   openForm({
-    title: 'الكلام اللي العميل بيشوفه',
+    title: 'كلام صفحة العميل',
     intro: 'اكتب الجملة زي ما تحب تظهر. سيب الخانة فاضية عشان ترجع للكلام الأصلي (مكتوب باهت جوه الخانة). الكلمات اللي بين {} زي {n} و{reward} سيبها زي ما هي، بيتحط مكانها الرقم أو الهدية.',
     submit: 'احفظ الكلام',
     fields: TEXT_GROUPS.flatMap((g) => [
@@ -752,6 +795,10 @@ async function boot() {
   $('add-branch').addEventListener('click', () => openAddBranch({
     base, brandId, host: location.host, refresh, goBilling: data.brand.selfServe,
   }));
+  $('branches').addEventListener('toggle', (e) => {
+    const id = e.target.dataset?.branchRow;
+    if (id) (e.target.open ? openRows.add(id) : openRows.delete(id));
+  }, true);
   $('branches').addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]');
     if (!el) return;

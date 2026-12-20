@@ -5,6 +5,15 @@ import { toast } from './staff.js';
 import { api, esc, reloadOnNewVersion } from './util.js';
 
 const POLL_MS = 10_000;
+
+// The page refreshes every few seconds: a part is redrawn only when its content changed, so a
+// button never disappears under a finger and an open brand stays as it is.
+const drawn = new WeakMap();
+function setHtml(el, html) {
+  if (drawn.get(el) === html) return;
+  drawn.set(el, html);
+  el.innerHTML = html;
+}
 const ACTIVITY_PAGE = 15;
 // Where branches are; empty = the server's own time (Egypt).
 const TIMEZONES = [
@@ -173,13 +182,13 @@ function renderBackupLine() {
 function renderAttention() {
   renderBackupLine();
   const items = attentionItems();
-  $('attention').innerHTML = items.length
+  setHtml($('attention'), items.length
     ? items.map((it) => `
         <li data-tone="${it.tone ?? ''}">
           <span>${esc(it.text)}</span>
           ${it.act ? `<button class="btn btn-sm" data-act="${it.act}" data-id="${esc(it.id)}" type="button">${esc(it.label)}</button>` : ''}
         </li>`).join('')
-    : '<li class="all-good">كل الفروع تمام، مفيش حاجة محتاجة منك دلوقتي.</li>';
+    : '<li class="all-good">كل الفروع تمام، مفيش حاجة محتاجة منك دلوقتي.</li>');
 }
 
 // ---------- brands ----------
@@ -245,14 +254,49 @@ function pinLineHtml(b) {
     </p>`;
 }
 
+// Which brands are open stays across the page's refreshes; the search filters by brand, branch,
+// link name or the owner's phone.
+const openBrands = new Set();
+let brandQuery = '';
+
+const brandMatches = (brand, q) => !q || [
+  brand.name, brand.id, ...brand.branches.flatMap((b) => [b.name, b.id, b.area]),
+  ...brand.owners.flatMap((o) => [o.name, o.username, o.phone]),
+].some((v) => String(v ?? '').toLowerCase().includes(q));
+
+function brandSummaryHtml(brand) {
+  const branches = liveBranches(brand);
+  const open = branches.reduce((n, b) => n + (b.openNow ?? 0), 0);
+  const today = branches.reduce((n, b) => n + (b.ordersToday ?? 0), 0);
+  const online = branches.some((b) => b.screens > 0);
+  const owner = brand.owners.find((o) => !o.branchId);
+  return `
+    <summary>
+      <span class="brand-mark" aria-hidden="true">${esc([...brand.name.trim()][0] ?? '•')}</span>
+      <span class="brand-title">
+        <strong>${esc(brand.name)}</strong>
+        <span class="muted small">${branches.length === 1 ? 'فرع واحد' : branches.length === 2 ? 'فرعين' : `${branches.length} فروع`}${owner ? ` · ${esc(owner.name ?? owner.username)}` : ' · مفيش حساب'}</span>
+      </span>
+      <span class="brand-now">
+        <span class="dot" data-online="${online}"></span>
+        <span class="num">${today}</span><span class="muted small">النهارده</span>
+        ${open ? `<span class="pill" data-plan="trial">${open} مفتوح</span>` : ''}
+      </span>
+      <span class="chev" aria-hidden="true"></span>
+    </summary>`;
+}
+
 function renderBrands() {
   const now = overview.serverNow;
-  const brands = liveBrands();
+  const all = liveBrands();
+  const brands = all.filter((b) => brandMatches(b, brandQuery));
+  const count = (n) => (n === 1 ? 'براند واحد' : n === 2 ? 'براندين' : `${n} براندات`);
+  $('brand-count').textContent = brandQuery ? `${brands.length} من ${all.length}` : count(all.length);
   if (!brands.length) {
-    $('brands').innerHTML = '<p class="empty-note">مفيش براندات لسه. ابدأ بـ «براند جديد» فوق.</p>';
+    setHtml($('brands'), `<p class="empty-note">${all.length ? 'مفيش براند بالاسم ده.' : 'مفيش براندات لسه. ابدأ بـ «عميل جديد» تحت.'}</p>`);
     return;
   }
-  $('brands').innerHTML = brands.map((brand) => {
+  setHtml($('brands'), brands.map((brand) => {
     const cards = liveBranches(brand).map((b) => branchCardHtml(b, {
       now,
       extra: pinLineHtml(b),
@@ -262,22 +306,42 @@ function renderBrands() {
         <button class="btn btn-sm btn-quiet" data-act="menu" data-id="${esc(b.id)}" type="button">المزيد</button>`,
     })).join('');
     const empty = brand.branches.length ? 'كل فروع البراند ده في سلة المهملات.' : 'البراند ده لسه ملوش فروع.';
+    const isOpen = openBrands.has(brand.id) || (brandQuery && brands.length === 1);
     return `
-      <section class="brand-section">
-        <div class="dash-head">
-          <h2>${esc(brand.name)}</h2>
-          <div class="actions">
-            <button class="btn btn-sm" data-act="app" data-id="${esc(brand.id)}" type="button">تطبيق الكاشير${brand.appEnabled ? '' : ' (مقفول)'}</button>
+      <details class="brand-section" data-brand="${esc(brand.id)}"${isOpen ? ' open' : ''}>
+        ${brandSummaryHtml(brand)}
+        <div class="brand-body">
+          ${ownerCredsHtml(brand)}
+          ${cards ? `<div class="cards">${cards}</div>` : `<p class="empty-note">${empty}</p>`}
+          <div class="brand-actions">
             <button class="btn btn-sm" data-act="branch" data-id="${esc(brand.id)}" type="button">فرع جديد</button>
+            <button class="btn btn-sm" data-act="app" data-id="${esc(brand.id)}" type="button">تطبيق الكاشير${brand.appEnabled ? '' : ' (مقفول)'}</button>
             ${brand.demo ? '' : `<button class="btn btn-sm btn-quiet" data-act="reset-brand" data-id="${esc(brand.id)}" type="button">صفّر البيانات</button>`}
-            <button class="icon-link icon-sm" data-act="trash-brand" data-id="${esc(brand.id)}" type="button"
-                    aria-label="انقل البراند لسلة المهملات" title="انقل البراند لسلة المهملات">${icons.trash(18)}</button>
+            <button class="btn btn-sm btn-quiet is-danger" data-act="trash-brand" data-id="${esc(brand.id)}" type="button">${icons.trash(16)} سلة المهملات</button>
           </div>
         </div>
-        ${ownerCredsHtml(brand)}
-        ${cards ? `<div class="cards">${cards}</div>` : `<p class="empty-note">${empty}</p>`}
-      </section>`;
-  }).join('');
+      </details>`;
+  }).join(''));
+}
+
+// ---------- tabs ----------
+
+const TABS = ['home', 'brands', 'activity'];
+
+function showTab(id) {
+  const tab = TABS.includes(id) ? id : 'home';
+  for (const pane of document.querySelectorAll('[data-pane]')) pane.hidden = pane.dataset.pane !== tab;
+  for (const btn of document.querySelectorAll('[data-super-tabs] [data-tab]')) {
+    btn.setAttribute('aria-current', btn.dataset.tab === tab ? 'page' : 'false');
+  }
+  if (location.hash.slice(1) !== tab) history.replaceState(null, '', `#${tab}`);
+  window.scrollTo({ top: 0 });
+}
+
+function renderTabBadges() {
+  const n = attentionItems().length;
+  const home = document.querySelector('[data-super-tabs] [data-tab="home"]');
+  home.innerHTML = `الرئيسية${n ? ` <span class="badge num">${n}</span>` : ''}`;
 }
 
 // ---------- trash ----------
@@ -293,11 +357,11 @@ const dayText = (ts) => new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numer
 function openTrash() {
   const rows = [
     ...overview.brands.filter((b) => b.deletedAt).map((brand) => ({
-      kind: 'brand', id: brand.id, name: brand.name, at: brand.deletedAt,
-      sub: `براند، ومعاه ${brand.branches.filter((b) => b.deletedReason === 'brand').length} فرع`,
+      kind: 'brand', id: brand.id, name: brand.name, at: brand.deletedAt, purgeable: true,
+      sub: `براند، ومعاه ${((n) => (n === 1 ? 'فرع واحد' : n === 2 ? 'فرعين' : `${n} فروع`))(brand.branches.filter((b) => b.deletedReason === 'brand').length)}`,
     })),
     ...trashedBranches().map((b) => ({
-      kind: 'branch', id: b.id, name: b.name, at: b.deletedAt,
+      kind: 'branch', id: b.id, name: b.name, at: b.deletedAt, purgeable: !findBrand(b.brandId)?.deletedAt,
       sub: `${findBrand(b.brandId)?.name ?? ''}، ${TRASH_REASON[b.deletedReason] ?? ''}`,
     })),
   ].sort((a, b) => b.at - a.at);
@@ -306,12 +370,15 @@ function openTrash() {
   backdrop.innerHTML = `
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
       <h2 id="sheet-title">سلة المهملات</h2>
-      <p class="muted">كل البيانات محفوظة. اللي هنا مش بيظهر في اللوحة، والعملاء مش بياخدوا منه أرقام لحد ما ترجّعه.</p>
+      <p class="muted">اللي هنا واقف ومستخبي، وبياناته كلها محفوظة: «رجّع» بيرجّعه زي ما كان. «امسح نهائي» بيمسحه خالص، بعد نسخة احتياطية.</p>
       <ul class="trash-list">
         ${rows.map((r) => `
           <li>
             <div><strong>${esc(r.name)}</strong><span class="muted">${esc(r.sub)}، ${esc(dayText(r.at))}</span></div>
-            <button class="btn btn-sm" data-restore="${r.kind}" data-id="${esc(r.id)}" type="button">رجّع</button>
+            <div class="trash-actions">
+              <button class="btn btn-sm" data-restore="${r.kind}" data-id="${esc(r.id)}" type="button">رجّع</button>
+              ${r.purgeable ? `<button class="btn btn-sm btn-danger" data-purge="${r.kind}" data-id="${esc(r.id)}" type="button">امسح نهائي</button>` : ''}
+            </div>
           </li>`).join('') || '<li class="muted">السلة فاضية.</li>'}
       </ul>
       <div class="sheet-actions"><button class="btn btn-quiet btn-block" data-close type="button">رجوع</button></div>
@@ -319,13 +386,35 @@ function openTrash() {
   document.body.append(backdrop);
   backdrop.addEventListener('click', (e) => {
     const restore = e.target.closest('[data-restore]');
-    if (e.target === backdrop || e.target.closest('[data-close]') || restore) backdrop.remove();
+    const purge = e.target.closest('[data-purge]');
+    if (e.target === backdrop || e.target.closest('[data-close]') || restore || purge) backdrop.remove();
     if (restore) restoreItem(restore.dataset.restore, restore.dataset.id);
+    if (purge) purgeItem(purge.dataset.purge, purge.dataset.id);
   });
   backdrop.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') backdrop.remove();
   });
   backdrop.querySelector('[data-close]').focus();
+}
+
+// Delete for good: what is in the trash only. A backup is made first; the trial a phone used
+// stays used.
+function purgeItem(kind, id) {
+  const item = kind === 'brand' ? findBrand(id) : findBranch(id);
+  if (!item) return;
+  const what = kind === 'brand'
+    ? `${item.name} وكل فروعه، وحساباته وتطبيقاته ودفعاته`
+    : `فرع ${item.name}، وطلباته ومديره وأجهزته ودفعاته`;
+  openForm({
+    title: `تمسح ${item.name} نهائي؟`,
+    intro: `هيتمسح ${what}، ومش هيرجع تاني من السلة. قبل المسح بنعمل نسخة احتياطية للسيرفر كله.`,
+    fields: [{ name: 'confirm', label: `اكتب ${id} عشان تأكد`, dir: 'ltr', placeholder: id }],
+    submit: 'امسح نهائي', danger: true,
+    onSubmit: async (v) => {
+      await post(`/${kind === 'brand' ? 'brands' : 'branches'}/${encodeURIComponent(id)}/purge`, { confirm: (v.confirm ?? '').trim() });
+      await done(kind === 'brand' ? 'البراند اتمسح نهائي' : 'الفرع اتمسح نهائي');
+    },
+  });
 }
 
 function restoreItem(kind, id) {
@@ -368,6 +457,8 @@ const ACTION_TEXT = {
   'branch.restore': (e) => `رجوع الفرع من سلة المهملات${e.detail?.trialDays ? ` (تجربة ${e.detail.trialDays} يوم)` : ''}`,
   'brand.trash': () => 'نقل البراند لسلة المهملات',
   'brand.restore': () => 'رجوع البراند من سلة المهملات',
+  'brand.purge': (e) => `مسح البراند نهائي${e.detail?.name ? `: ${e.detail.name}` : ''}`,
+  'branch.purge': (e) => `مسح الفرع نهائي${e.detail?.name ? `: ${e.detail.name}` : ''}`,
   'app.password': () => 'باسورد لينك تحميل التطبيق',
   'app.icon': () => 'أيقونة تطبيق الكاشير',
   'app.download': (e) => `تحميل التطبيق (${PLATFORM_LABEL[e.detail?.platform] ?? ''})`,
@@ -419,7 +510,7 @@ function renderActivity() {
   const showLogins = $('show-logins').checked;
   const list = activity.filter((e) => showLogins || !['super.login', 'owner.login'].includes(e.action));
   const now = Date.now();
-  $('activity').innerHTML = list.slice(0, activityShown).map((e) => {
+  setHtml($('activity'), list.slice(0, activityShown).map((e) => {
     const target = targetText(e);
     return `
       <li data-tone="${e.action === 'super.login_failed' ? 'alert' : ''}">
@@ -427,7 +518,7 @@ function renderActivity() {
         <span class="what">${esc((ACTION_TEXT[e.action] ?? (() => e.action))(e))}${target ? `<span class="muted">، ${esc(target)}</span>` : ''}</span>
         <time class="muted" datetime="${new Date(e.at).toISOString()}" title="${esc(new Date(e.at).toLocaleString('ar-EG'))}">${esc(ago(e.at, now))}</time>
       </li>`;
-  }).join('') || '<li class="muted">مفيش عمليات لسه</li>';
+  }).join('') || '<li class="muted">مفيش عمليات لسه</li>');
   $('activity-more').hidden = list.length <= activityShown;
 }
 
@@ -446,12 +537,12 @@ function renderLive() {
       <p class="live-label">${label}</p>
       ${sub ? `<p class="live-sub">${sub}</p>` : ''}
     </div>`;
-  $('live').innerHTML = `
+  setHtml($('live'), `
     ${tile(demo.open, 'فاتحين لينك الديمو', `النهارده ${num(demo.today.visits)} زيارة من ${num(demo.today.visitors)} شخص. من الأول ${num(demo.total.visitors)} شخص. كافيهات تجربة شغالة: ${num(demo.cafes ?? 0)}`)}
     ${tile(live.bar, 'أجهزة فاتحة الكاشير', live.bar ? `في ${num(live.branches)} فرع` : 'مفيش فرع فاتح دلوقتي')}
     ${tile(live.qr, 'شاشات الكود مفتوحة')}
     ${tile(live.appsOnline, 'تطبيقات كاشير شغالة')}
-    ${tile(live.customers, 'عملاء مستنيين طلبهم')}`;
+    ${tile(live.customers, 'عملاء مستنيين طلبهم')}`);
   $('demo-link').innerHTML = `لينك الديمو: <a href="${esc(demoUrl)}" target="_blank" rel="noopener" dir="ltr">${esc(demoUrl)}</a> ${copyBtn(demoUrl)}`;
 }
 
@@ -466,6 +557,7 @@ async function refresh() {
     renderAttention();
     renderBrands();
     renderTrashButton();
+    renderTabBadges();
     renderActivity();
   } catch (err) {
     if (err.status === 401) location.reload();
@@ -509,26 +601,30 @@ async function enterBranch(id, page) {
 
 /** A new client in one step: the brand, its first branch and the owner's account. */
 function newClient(request = null) {
-  openForm({
+  const { form: sheet } = openForm({
     title: 'عميل جديد',
-    intro: 'البراند وأول فرع وحساب صاحبه مرة واحدة. في الآخر بتطلع رسالة جاهزة تبعتهاله على واتساب.',
+    intro: 'اكتب اسم المطعم والفرع وبيانات صاحبه بس، والباقي بيتعمل لوحده. في الآخر بتطلع رسالة فيها لينكين بس، تنسخها وتبعتهاله على واتساب.',
     fields: [
       { name: 'brandName', label: 'اسم المطعم', value: request?.brand_name ?? '', placeholder: 'كافيه إكس' },
-      { name: 'brandId', label: 'المعرّف في اللينك (إنجليزي صغير)', dir: 'ltr', placeholder: 'cafex' },
-      { name: 'branchName', label: 'أول فرع', value: 'الفرع الرئيسي', placeholder: 'المعادي' },
-      { name: 'branchSlug', label: 'الفرع في اللينك (اختياري)', dir: 'ltr', placeholder: 'maadi', hint: 'فاضي = لينك الفرع هو اسم المطعم بس' },
+      { name: 'branchName', label: 'الفرع', value: 'الفرع الرئيسي', placeholder: 'المعادي' },
       { name: 'ownerName', label: 'اسم صاحب المطعم', value: request?.name ?? '' },
       { name: 'phone', label: 'موبايله (بيدخل بيه)', type: 'tel', dir: 'ltr', value: request ? `0${String(request.phone).slice(2)}` : '', placeholder: '01012345678' },
-      { name: 'password', label: 'كلمة السر (اختياري)', dir: 'ltr', hint: 'فاضي = نعملها لوحدها' },
+      { type: 'html', html: '<details class="more-fields"><summary>اختياري: اسم اللينك وكلمة السر</summary><div class="stack" data-more></div></details>' },
+      { name: 'brandId', label: 'اسم اللينك', dir: 'ltr', placeholder: 'cafex', hint: 'فاضي = بيتعمل لوحده من اسم المطعم', more: true },
+      { name: 'branchSlug', label: 'الفرع في اللينك', dir: 'ltr', placeholder: 'maadi', hint: 'فاضي = لينك الفرع هو اسم المطعم بس', more: true },
+      { name: 'password', label: 'كلمة السر', dir: 'ltr', hint: 'فاضي = نعملها لوحدها', more: true },
     ],
     submit: 'اعمل العميل',
+
     onSubmit: async (v) => {
       const res = await post('/clients', { ...v, requestId: request?.id ?? null });
+      openBrands.add(res.brandId);
       await refresh();
+      showTab('brands');
       const phone = String(v.phone ?? '').replace(/\D/g, '').replace(/^0/, '20');
       const { form } = openForm({
         title: 'الحساب جاهز',
-        intro: 'ابعتله الرسالة دي على واتساب.',
+        intro: 'كله اتعمل. انسخ الرسالة دي وابعتهاله، أو ابعتها على واتساب على طول.',
         fields: [{ type: 'html', html: `<pre class="invite-text" dir="rtl">${esc(res.message)}</pre>` }],
         submit: 'ابعتها واتساب',
         onSubmit: async () => {
@@ -537,28 +633,18 @@ function newClient(request = null) {
       });
       const copy = document.createElement('button');
       copy.type = 'button';
-      copy.className = 'btn btn-block';
+      copy.className = 'btn btn-block btn-primary';
       copy.textContent = 'انسخ الرسالة';
       copy.addEventListener('click', () => copyValue(res.message));
-      form.querySelector('.sheet-actions').prepend(copy);
+      const actions = form.querySelector('.sheet-actions');
+      actions.classList.add('is-stacked');
+      actions.querySelector('[type=submit]').className = 'btn btn-block btn-whatsapp';
+      actions.prepend(copy);
     },
   });
-}
-
-function newBrand() {
-  openForm({
-    title: 'براند جديد',
-    intro: 'بعد البراند هتضيف فروعه، وتعمل حساب لصاحبه.',
-    fields: [
-      { name: 'name', label: 'اسم البراند', placeholder: 'كافيه إكس' },
-      { name: 'id', label: 'المعرّف (حروف إنجليزي صغيرة، بيظهر في الروابط)', dir: 'ltr', placeholder: 'cafex' },
-    ],
-    submit: 'اعمل البراند',
-    onSubmit: async (v) => {
-      await post('/brands', { id: v.id.trim(), name: v.name });
-      await done('البراند اتعمل');
-    },
-  });
+  // The optional fields wait folded under the four that matter.
+  const box = sheet.querySelector('[data-more]');
+  for (const name of ['brandId', 'branchSlug', 'password']) box.append(sheet.elements[name].closest('.field') ?? sheet.elements[name]);
 }
 
 function newBranch(brandId) {
@@ -1023,7 +1109,7 @@ function resetBrand(id) {
   const brand = findBrand(id);
   openForm({
     title: `صفّر بيانات ${brand.name}؟`,
-    intro: `كل الطلبات والتحليلات والتقييمات وكروت الختم في ${brand.branches.length === 1 ? 'الفرع' : `الـ ${brand.branches.length} فروع`} هتتمسح، والعدّ يرجع لـ 1. الإعدادات والشعار والكلام والرقم السري والحسابات والتطبيقات بتفضل زي ما هي. قبل المسح بنعمل نسخة احتياطية.`,
+    intro: `كل الطلبات والتحليلات والتقييمات وكروت الولاء في ${brand.branches.length === 1 ? 'الفرع' : `الـ ${brand.branches.length} فروع`} هتتمسح، والعدّ يرجع لـ 1. الإعدادات والشعار والكلام والرقم السري والحسابات والتطبيقات بتفضل زي ما هي. قبل المسح بنعمل نسخة احتياطية.`,
     fields: [{ name: 'confirm', label: `اكتب ${brand.id} عشان تأكد`, dir: 'ltr', placeholder: brand.id }],
     submit: 'صفّر البيانات', danger: true,
     onSubmit: async (v) => {
@@ -1110,8 +1196,20 @@ async function boot() {
   await refresh();
   setInterval(refresh, POLL_MS);
 
-  $('new-brand').addEventListener('click', newBrand);
   $('new-client').addEventListener('click', () => newClient());
+  for (const btn of document.querySelectorAll('[data-super-tabs] [data-tab]')) {
+    btn.addEventListener('click', () => showTab(btn.dataset.tab));
+  }
+  window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
+  showTab(location.hash.slice(1));
+  $('brands').addEventListener('toggle', (e) => {
+    const id = e.target.dataset?.brand;
+    if (id) (e.target.open ? openBrands.add(id) : openBrands.delete(id));
+  }, true);
+  $('brand-search').addEventListener('input', (e) => {
+    brandQuery = e.target.value.trim().toLowerCase();
+    renderBrands();
+  });
   $('trash').addEventListener('click', openTrash);
   $('logout').addEventListener('click', async () => {
     await api('/api/super/logout', { method: 'POST' });
