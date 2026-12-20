@@ -175,7 +175,7 @@ export async function renderTeam(el, { base, branches }) {
   const { managers } = await api(`${base}/managers`);
   const nameOf = (id) => branches.find((b) => b.id === id)?.name ?? id;
   el.innerHTML = `
-    <p class="muted pane-intro">مدير الفرع بيدخل برقم موبايله وبيشوف فرعه بس: الطلبات والتحليلات والخصائص والمناديب. مش بيشوف باقي الفروع ولا الاشتراك.</p>
+    <p class="muted pane-intro">مدير الفرع بيدخل برقم موبايله وبيشوف فرعه بس: الطلبات والتحليلات والمميزات والمناديب. مش بيشوف باقي الفروع ولا الاشتراك.</p>
     <div class="team-list">
       ${managers.length ? managers.map((m) => `
         <div class="team-row">

@@ -6,16 +6,18 @@
  */
 
 [data-look='glass'] {
-  --bg: var(--pp-night);
-  --surface: rgb(255 255 255 / 0.055);
-  --surface-2: rgb(255 255 255 / 0.085);
-  --line: rgb(255 255 255 / 0.09);
-  --line-strong: rgb(255 255 255 / 0.18);
+  /* Built from the page's own tokens, so a café's colour (applyTheme) carries through. */
+  --glass-night: #070A14;
+  --glass-fill: color-mix(in srgb, var(--surface) 58%, transparent);
+  --glass-fill-2: color-mix(in srgb, var(--surface-2) 62%, transparent);
+  --glass-grad: linear-gradient(145deg,
+    color-mix(in srgb, var(--accent) 70%, #FFD060), var(--accent), color-mix(in srgb, var(--accent) 80%, #000));
+  --glass-glow: 0 20px 50px color-mix(in srgb, var(--accent) 35%, transparent);
   --glass-blur: blur(18px) saturate(140%);
   --r-card: 22px;
   --r-control: 16px;
   --tabbar-h: 64px;
-  background: var(--pp-night);
+  background: color-mix(in srgb, var(--bg) 55%, var(--glass-night));
 }
 
 [data-look='glass'] body {
@@ -31,7 +33,7 @@
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  background: radial-gradient(120% 80% at 50% 0%, #10172C 0%, var(--pp-night) 60%);
+  background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--bg) 70%, #10172C) 0%, var(--glass-night) 60%);
 }
 
 .glass-bg i {
@@ -46,12 +48,12 @@
 
 .glass-bg i:first-child {
   inset: -30vmax auto auto -25vmax;
-  background: radial-gradient(circle, #FF6A13 0%, transparent 62%);
+  background: radial-gradient(circle, var(--accent) 0%, transparent 62%);
 }
 
 .glass-bg i:last-child {
   inset: auto -30vmax -35vmax auto;
-  background: radial-gradient(circle, #FFA024 0%, transparent 62%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 60%, #FFD060) 0%, transparent 62%);
   opacity: 0.16;
   animation-duration: 34s;
   animation-direction: alternate-reverse;
@@ -73,7 +75,7 @@
 
 [data-look='glass'] :is(.live-tile, .attention li, .activity ol, .brand-section, .branch-card, .creds, .stat-tile, .chart-card) {
   border: 1px solid var(--line);
-  background: var(--surface);
+  background: var(--glass-fill);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
@@ -112,9 +114,9 @@
 
 [data-look='glass'] .btn-primary {
   border-color: transparent;
-  background: var(--pp-gradient);
-  box-shadow: 0 8px 24px rgb(255 90 20 / 0.28);
-  color: var(--pp-ink);
+  background: var(--glass-grad);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 28%, transparent);
+  color: var(--on-accent);
   font-weight: 700;
 }
 
@@ -170,7 +172,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--pp-gradient);
+  background: var(--glass-grad);
 }
 
 .super-tabs .badge {
@@ -203,9 +205,9 @@
   height: 56px;
   border: 0;
   border-radius: 999px;
-  background: var(--pp-gradient);
-  box-shadow: var(--pp-shadow-orange);
-  color: var(--pp-ink);
+  background: var(--glass-grad);
+  box-shadow: var(--glass-glow);
+  color: var(--on-accent);
   font: inherit;
   font-size: var(--fs-md, 1rem);
   font-weight: 700;
@@ -240,7 +242,7 @@
   }
 
   .super-tabs button[aria-current='page'] {
-    background: var(--surface-2);
+    background: var(--glass-fill-2);
   }
 
   .new-client-fab {
@@ -313,8 +315,8 @@
   width: 44px;
   height: 44px;
   border-radius: 14px;
-  background: var(--pp-gradient);
-  color: var(--pp-ink);
+  background: var(--glass-grad);
+  color: var(--on-accent);
   font-size: 1.2rem;
   font-weight: 700;
 }
@@ -352,7 +354,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--pp-steel);
+  background: #5F6A82;
 }
 
 .brand-now .dot[data-online='true'] {
@@ -428,8 +430,8 @@
 }
 
 [data-look='glass'] .live-tile:first-child {
-  border-color: rgb(255 106 19 / 0.4);
-  background: linear-gradient(160deg, rgb(255 106 19 / 0.16), rgb(255 255 255 / 0.04));
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 16%, transparent), rgb(255 255 255 / 0.04));
 }
 
 [data-look='glass'] .live-num {
@@ -554,4 +556,188 @@
 
 .more-fields > .stack {
   padding: 0 14px 14px;
+}
+
+/* ---------- /brand: the owner's home ---------- */
+
+.today-hi {
+  grid-column: 1 / -1;
+  margin: 4px 0 2px;
+  font-size: var(--fs-xl);
+  font-weight: 700;
+}
+
+/* Today's orders: the one big number of the page. */
+.today-hero {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+  padding: 18px 20px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: 26px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 22%, transparent), var(--glass-fill));
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  animation: glass-print 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.today-hero span {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.today-hero strong {
+  font-size: 3.5rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+@keyframes glass-print {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+[data-look='glass'] .today-tile {
+  border-radius: 18px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+[data-look='glass'] .today-tile small {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+
+/* A branch: one glass row; open, its numbers and buttons. */
+.branch-rows {
+  display: grid;
+  gap: 10px;
+}
+
+.branch-row {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.branch-row > summary {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto 18px;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.branch-row > summary::-webkit-details-marker {
+  display: none;
+}
+
+.branch-row-mark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.branch-row-name {
+  display: grid;
+  min-width: 0;
+}
+
+.branch-row-name strong,
+.branch-row-name .small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.branch-row-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.branch-row-state .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #5F6A82;
+}
+
+.branch-row-state[data-on='true'] {
+  color: var(--ready-text, #4BE3A8);
+}
+
+.branch-row-state[data-on='true'] .dot {
+  background: #22D39A;
+  box-shadow: 0 0 0 4px rgb(34 211 154 / 0.18);
+}
+
+.branch-row[open] .chev {
+  transform: rotate(135deg) translateY(-3px);
+}
+
+/* The card inside an open row: no second frame, the row is the glass. */
+[data-look='glass'] .branch-row .branch-card {
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: glass-open 220ms var(--ease);
+}
+
+.branch-row .branch-top {
+  display: none;
+}
+
+/* Owner tab bar in glass. */
+[data-look='glass'] .tabbar {
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--glass-night) 72%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+[data-look='glass'] .owner-bar {
+  background: color-mix(in srgb, var(--glass-night) 60%, transparent);
+}
+
+/* Empty slots (no banner, no welcome) take no room at the top. */
+.owner-pane > :empty {
+  display: none;
+}
+
+/* The branch buttons: «تشغيل الفرع» across, the rest two by two. */
+[data-look='glass'] .branch-row .card-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+[data-look='glass'] .branch-row .card-actions .btn-primary {
+  grid-column: 1 / -1;
+  min-height: 48px;
+}
+
+[data-look='glass'] .branch-row .card-actions .btn {
+  white-space: nowrap;
 }
