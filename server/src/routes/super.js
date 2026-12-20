@@ -526,7 +526,10 @@ export default async function superRoutes(app, deps) {
       const ctx = branchCtx(req);
       const settings = cleanPrinterConfig(req.body ?? {});
       const shop = ctx.store.getShop();
-      ctx.store.updateShop({ print_agent: settings ? JSON.stringify(settings) : null, ...(shop.pos_token ? {} : { pos_token: randomId(24) }) });
+      // The owner's switches (QR, numbers, order types) stay as they are; the super sets the reading.
+      const owner = printerConfig(shop) ?? {};
+      const keep = settings && { ...settings, qr: owner.qr ?? true, numbers: owner.numbers ?? false, types: owner.types };
+      ctx.store.updateShop({ print_agent: keep ? JSON.stringify(keep) : null, ...(shop.pos_token ? {} : { pos_token: randomId(24) }) });
       audit(req, 'branch.printer', { ...req.audit, detail: { enabled: Boolean(settings) } });
       return printerView(ctx);
     });

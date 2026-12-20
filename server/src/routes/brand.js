@@ -22,6 +22,7 @@ import { brandStopReason, FEATURES, planView, stoppedError } from '../plans.js';
 import { MAX_BRANCHES, MONTH_OPTIONS, quote } from '../../public/js/pricing.js';
 import { provisionBranch } from '../provision.js';
 import { randomId } from '../util.js';
+import { ownerPrinterFields } from '../printer.js';
 import { unseal } from '../vault.js';
 import {
   accountPhone, checkNewPassword, cleanPersonName, cleanSlug, newPin, phoneTaken,
@@ -270,6 +271,13 @@ export default async function brandRoutes(app, deps) {
         }
       }
       Object.assign(fields, ownerExtraFields(body));
+      // The POS link through the receipt printer: QR on the receipt, the receipt's number, and for
+      // which order types. The cashier app on the branch's PC sets the printer up by itself.
+      if ('printAgent' in body) {
+        const shop = ctx.store.getShop();
+        fields.print_agent = ownerPrinterFields(body.printAgent, shop.print_agent);
+        if (!shop.pos_token) fields.pos_token = randomId(24);
+      }
       const features = body.features && typeof body.features === 'object' ? body.features : {};
       const toggles = Object.entries(features).filter(([f]) => FEATURES.includes(f));
       if (!Object.keys(fields).length && !toggles.length) throw new HttpError(400, 'مفيش تغييرات تتحفظ');

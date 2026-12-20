@@ -9,7 +9,9 @@ $Server = '__SERVER__'
 $Branch = '__BRANCH__'
 $Token = '__TOKEN__'
 $Wanted = '__PRINTER__'
-$Self = $Server + '/api/pos/' + $Branch + '/' + $Token + '/printer.ps1'
+# Quiet: started by the cashier app on its own (one «Yes» to Windows), so no questions on screen.
+$Quiet = '__QUIET__' -eq '1'
+$Self = $Server + '/api/pos/' + $Branch + '/' + $Token + '/printer.ps1' + $(if ($Quiet) { '?quiet=1' } else { '' })
 $TaskName = 'PocketPager Print'
 $PortName = 'PocketPager_9101'
 $Port = 9101
@@ -18,7 +20,8 @@ $me = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]:
 if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   Write-Host 'Asking for administrator rights...'
   $cmd = "[Net.ServicePointManager]::SecurityProtocol='Tls12'; irm '" + $Self + "' | iex"
-  Start-Process powershell -Verb RunAs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-Command', $cmd)
+  $stay = if ($Quiet) { @('-WindowStyle', 'Hidden') } else { @('-NoExit') }
+  Start-Process powershell -Verb RunAs -ArgumentList (@('-NoProfile', '-ExecutionPolicy', 'Bypass') + $stay + @('-Command', $cmd))
   return
 }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -62,6 +65,10 @@ if (Test-Path $ConfigFile) {
     $guess = @($all | Where-Object { $_.Name -match 'POS|Receipt|Thermal|XP-|Xprinter|TM-|Epson|Rongta|Sewoo|Bixolon|Star|Zjiang|Gprinter|80|58' })
     if ($guess.Count -eq 1) { $pick = $guess[0] }
     elseif ($all.Count -eq 1) { $pick = $all[0] }
+    elseif ($Quiet) {
+      # No one to ask: the receipt-looking printer first, else the PC's default one.
+      $pick = @($guess + @($all | Where-Object { $_.Default }) + $all)[0]
+    }
     elseif ($all.Count -gt 1) {
       Write-Host 'Which printer prints the customer receipts?'
       for ($i = 0; $i -lt $all.Count; $i++) { Write-Host ('  ' + ($i + 1) + ') ' + $all[$i].Name) }

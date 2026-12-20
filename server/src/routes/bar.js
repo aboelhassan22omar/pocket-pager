@@ -17,6 +17,7 @@ import { newStaticKey, QR_MODES, SHOP_ID_RE } from '../store.js';
 import { appleStatus, barOrder, barShop, orderUrl, qrInfo } from '../views.js';
 import { buildId } from '../build.js';
 import { branchToday } from '../aggregate.js';
+import { printerConfig } from '../printer.js';
 
 const STATUS_TARGETS = ['preparing', 'ready', 'picked', 'cancelled'];
 export const PAUSED_TEXT = 'الفرع مقفول مؤقتًا. اسأل الكاشير';
@@ -299,6 +300,14 @@ export default async function barRoutes(app, deps) {
       const receipt = latinDigits(String(req.body?.receipt ?? '').trim());
       if (!RECEIPT_RE.test(receipt)) throw invalid('receipt', 'اكتب رقم الفاتورة بالأرقام بس');
       return service.manualReceipt(req.ctx, receipt);
+    });
+
+    // The printer link's installer for this branch, for the cashier app on Windows to run on its
+    // own (Windows asks the cashier once). Null while the owner hasn't switched the link on.
+    bar.get('/printer-setup', async (req) => {
+      const shop = req.ctx.store.getShop();
+      if (!printerConfig(shop) || !shop.pos_token) return { url: null };
+      return { url: `${config.publicUrl}/api/pos/${shop.id}/${shop.pos_token}/printer.ps1?quiet=1` };
     });
 
     // A typed receipt cancelled (at the POS, or typed by mistake).

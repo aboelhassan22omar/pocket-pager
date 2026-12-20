@@ -2,7 +2,9 @@ import { HttpError } from '../errors.js';
 import { qrBlock } from '../escpos.js';
 import { canClaim } from '../plans.js';
 import { MAX_POS_NUMBER, parseBody, payloadKeys, readOrders } from '../pos.js';
-import { agentScript, findNumber, installScript, isCancel, isSkipped, printerConfig, removeScript } from '../printer.js';
+import {
+  agentScript, findNumber, installScript, isCancel, isSkipped, orderTypeHandled, orderTypeOf, printerConfig, removeScript,
+} from '../printer.js';
 import { createRateLimiter } from '../ratelimit.js';
 import { safeEqual } from '../util.js';
 import { orderUrl } from '../views.js';
@@ -63,7 +65,8 @@ export default async function posRoutes(app, { config, control, tenants, service
 
   app.get('/api/pos/:branch/:token/printer.ps1', opts, async (req, reply) => {
     const ctx = branchOf(req);
-    return ps1(reply, installScript({ ...linkOf(ctx), printer: printerConfig(ctx.store.getShop())?.printer ?? '' }));
+    const quiet = req.query?.quiet === '1';
+    return ps1(reply, installScript({ ...linkOf(ctx), printer: printerConfig(ctx.store.getShop())?.printer ?? '', quiet }));
   });
   app.get('/api/pos/:branch/:token/printer-remove.ps1', opts, async (req, reply) => ps1(reply, removeScript(linkOf(branchOf(req)))));
   app.get('/api/pos/:branch/:token/printer/agent.ps1', opts, async (req, reply) => {
@@ -99,6 +102,7 @@ export default async function posRoutes(app, { config, control, tenants, service
       return { append: null, reason: 'stopped' };
     }
     const receipt = findNumber(text, settings);
+    const type = orderTypeOf(text);
     // A void / cancel / refund slip: the order of that receipt is cancelled (its customer sees
     // it), and the slip prints without a QR.
     if (isCancel(text, settings)) {
@@ -106,6 +110,26 @@ export default async function posRoutes(app, { config, control, tenants, service
       if (open) service.setStatus(ctx, shop, open, 'cancelled');
       note({ cancelled: true, receipt, number: open ? open.ref ?? String(open.number) : null });
       return { append: null, reason: 'cancelled' };
+    }
+    // An order type the owner left out (only dine-in, say): it prints as it came, no order.
+    if (!orderTypeHandled(type, settings)) {
+      note({ skipped: true, type, receipt });
+      return { append: null, reason: 'type' };
+    }
+    // «قراية رقم الفاتورة» without the QR: the receipt's number is the order, as if the cashier had
+    // typed it. The customer scans the branch's code and gets «رقم فاتورتك 27»; the paper is untouched.
+    if (!settings.qr) {
+      if (!receipt) {
+        note({ unread: true, type });
+        return { append: null, reason: 'no-number' };
+      }
+      const n = Number(receipt);
+      const long = n > MAX_POS_NUMBER;
+      const [result] = service.posOrders(ctx, [{ number: long ? n % 10_000 || 1 : n, ref: long ? receipt : null, delivery: type === 'delivery' }]);
+      const reply = { append: null, reason: 'number', number: receipt, result: result.result };
+      if (key) recent.set(key, { at: now, reply });
+      note({ receipt, number: receipt, type });
+      return reply;
     }
     // An unreadable receipt right after another one: a copy, same order and QR.
     const copy = !receipt && lastUnread.get(ctx.branch.id);

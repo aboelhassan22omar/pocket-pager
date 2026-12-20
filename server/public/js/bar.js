@@ -202,6 +202,21 @@ function setModes(shop) {
   $('manual-help').hidden = !manualMode;
   // Typed receipts make the orders here; «طلب جديد» would skip the receipt.
   $('new-order').hidden = !shop.orderQr || manualMode;
+  if (shop.printAgent) askPrinterSetup();
+}
+
+// The POS link through the receipt printer, on the Windows cashier app: the app sets the printer
+// up by itself (Windows asks the cashier one «نعم»), once per PC; nothing to run by hand.
+let printerAsked = false;
+async function askPrinterSetup() {
+  if (printerAsked || !window.ipc?.postMessage) return;
+  printerAsked = true;
+  try {
+    const { url } = await api(`${base}/printer-setup`);
+    if (url) window.ipc.postMessage(`printer:${url}`);
+  } catch {
+    printerAsked = false; // offline: next time the shop comes in
+  }
 }
 
 async function addReceipt(e) {

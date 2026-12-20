@@ -10,6 +10,7 @@ import { staleDevices } from './apps.js';
 import { isDemo, isSandbox, sandboxCount } from './demo.js';
 import { unseal } from './vault.js';
 import { logoUrl } from './views.js';
+import { ORDER_TYPES, printerConfig } from './printer.js';
 
 function branchStats(ctx, shop, { since, now }) {
   const db = ctx.store.db;
@@ -69,6 +70,21 @@ function lastPayment(control, branchId) {
   return p ? { amountEgp: p.amount_egp, periodEnd: p.period_end } : null;
 }
 
+/** The POS link through the printer, for the owner: its switches and the last receipt it saw. */
+function printAgentView(shop) {
+  const c = shop ? printerConfig(shop) : null;
+  let last = null;
+  try {
+    last = shop?.print_last ? JSON.parse(shop.print_last) : null;
+  } catch {
+    last = null;
+  }
+  return {
+    qr: Boolean(c?.qr), numbers: Boolean(c?.numbers), types: c?.types ?? [...ORDER_TYPES],
+    lastAt: last?.at ?? null, lastNumber: last?.number ?? null,
+  };
+}
+
 function branchSummary(deps, branch, now, { withPin = false, apps = {} } = {}) {
   const { tenants, screens, config } = deps;
   const ctx = tenants.get(branch.id);
@@ -106,6 +122,7 @@ function branchSummary(deps, branch, now, { withPin = false, apps = {} } = {}) {
     paused: Boolean(shop?.paused),
     deliveryCloseMinutes: shop?.delivery_close_minutes ?? 60,
     orderShare: shop?.order_share == null ? true : Boolean(shop.order_share),
+    printAgent: printAgentView(shop),
     promoImageUrl: shop?.promo_image ? `/media/b/${branch.id}/${shop.promo_image}` : null,
     promoStartsAt: shop?.promo_starts_at ?? null,
     promoEndsAt: shop?.promo_ends_at ?? null,
