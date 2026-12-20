@@ -98,7 +98,7 @@ describe('cashier app pages (private label)', () => {
 });
 
 describe('Powered by', () => {
-  test('a café\u2019s page: "Powered by" + the Pocket Pager lockup (self-hosted), linking to aurexis.cc, once', () => {
+  test('a café\u2019s page: "Powered by Aurexis", then the Aurexis mark (self-hosted), linking to aurexis.cc, once', () => {
     const doc = fakeDocument();
     const footer = mountPoweredBy(doc);
     assert.equal(footer.id, 'powered-by');
@@ -106,12 +106,12 @@ describe('Powered by', () => {
     const link = footer.children[0];
     assert.equal(link.href, AUREXIS_URL);
     assert.equal(AUREXIS_URL, 'https://aurexis.cc/');
-    const [label, logo, brand] = link.children;
+    const [label, brand, logo] = link.children;
     assert.equal(label.textContent, 'Powered by');
     assert.equal(logo.src, AUREXIS_MARK);
     assert.equal(AUREXIS_MARK, '/img/brand/aurexis-mark.svg');
     assert.equal(logo.alt, '');
-    assert.equal(brand.textContent, 'AUREXIS');
+    assert.equal(brand.textContent, 'Aurexis');
     assert.ok(fs.existsSync(path.join(root, 'public', AUREXIS_MARK)), 'the mark is served');
     assert.equal(mountPoweredBy(doc), footer, 'idempotent');
     assert.equal(doc.body.children.length, 1);
@@ -120,14 +120,14 @@ describe('Powered by', () => {
   test('Pocket Pager\u2019s own pages close with "Powered by Aurexis" only (not "Powered by Pocket Pager")', () => {
     const footer = mountPoweredBy(fakeDocument({ own: true }));
     assert.equal(footer.className, 'powered-by is-own');
-    const [label, ...rest] = footer.children[0].children;
-    assert.equal(label.textContent, 'Powered by Aurexis');
-    assert.equal(rest.length, 0);
+    const [label, brand, logo] = footer.children[0].children;
+    assert.equal(`${label.textContent} ${brand.textContent}`, 'Powered by Aurexis');
+    assert.equal(logo.src, AUREXIS_MARK, 'the mark after the name, as on a café\u2019s pages');
   });
 
   test('hides the logo when it fails to load', () => {
     const doc = fakeDocument();
-    const logo = mountPoweredBy(doc).children[0].children[1];
+    const logo = mountPoweredBy(doc).children[0].children[2];
     assert.equal(logo.hidden, false);
     logo.listeners.error();
     assert.equal(logo.hidden, true);

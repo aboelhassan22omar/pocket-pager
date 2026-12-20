@@ -87,7 +87,10 @@ export async function buildApp(config) {
     reply.header('x-content-type-options', 'nosniff');
     reply.header('referrer-policy', 'same-origin');
     reply.header('content-security-policy', CSP);
-    reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+    // Location for our own pages only: the delivery map's «استخدم مكاني دلوقتي». Chrome and Edge
+    // (Android, Windows) obey this header: with geolocation=() they refuse without even asking
+    // (Safari ignores it, so iPhones asked). Camera and microphone stay off.
+    reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=(self)');
   });
 
   // A JSON body is an object: anything else ("x", 1, true, [], null) is turned away here, so no
