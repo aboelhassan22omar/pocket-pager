@@ -4,14 +4,25 @@ name: iOS app on a simulator
 # sign in, the branches, a branch, alerts, management, account; still signed in after the app is
 # closed and after the phone restarts; a change on the server showing up live; a push; a branch
 # manager seeing one branch; a stopped account sent back to sign-in. A screenshot per step
-# (artifact ios-app-run). Runs on PRs that touch ios/ or the server, and by hand.
+# (artifact ios-app-run). It takes ~40 minutes on macOS and is not a merge gate, so:
+#   - on a PR only when the app itself changes (ios/), or this file;
+#   - after a server change lands on main, as a check that does not hold anything up;
+#   - by hand (Actions > iOS app on a simulator > Run).
+# A newer push to the same PR or branch cancels the run in progress.
 on:
   pull_request:
     paths:
       - 'ios/**'
-      - 'server/src/**'
       - '.github/workflows/ios-screens.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'server/src/**'
   workflow_dispatch:
+
+concurrency:
+  group: ios-screens-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
