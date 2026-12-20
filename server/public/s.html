@@ -65,11 +65,8 @@
     <!-- The delivery map (js/delivery-map.js): the door on the map, then the way and the driver. -->
     <section class="trip-card" id="trip-pick" hidden>
       <h2>فين هنوصّلك؟</h2>
-      <p class="hint">حرّك الخريطة لحد ما الدبوس يبقى على باب البيت. المندوب هيوصل على المكان ده.</p>
-      <div class="map-box map-pick"><div class="map" id="pick-map"></div><span class="map-pin" aria-hidden="true"></span></div>
-      <p class="form-error" id="pick-error" role="alert" hidden></p>
-      <button class="btn btn-block" type="button" id="pick-locate">استخدم مكاني دلوقتي</button>
-      <button class="btn btn-primary btn-block" type="button" id="pick-save">تمام، ده مكاني</button>
+      <p class="hint" id="pick-hint"></p>
+      <button class="btn btn-block" type="button" id="pick-open"><span id="pick-open-icon" aria-hidden="true"></span>حدد مكانك على الخريطة</button>
     </section>
     <section class="trip-card trip-set" id="trip-set" hidden>
       <span id="trip-set-icon" aria-hidden="true"></span>
@@ -82,6 +79,7 @@
       </div>
       <div class="trip-bar" aria-hidden="true"><span id="trip-bar"></span></div>
     </section>
+
 
     <div class="card-promo" id="card-promo" hidden></div>
 
@@ -119,6 +117,20 @@
       <p id="fatal-message"></p>
     </section>
   </main>
+
+  <!-- The door on the map: only after a tap, full screen, so a finger scrolling the page never moves it. -->
+  <div class="map-sheet" id="map-sheet" role="dialog" aria-modal="true" aria-labelledby="map-sheet-title" hidden>
+    <header class="map-sheet-head">
+      <button class="link-btn" type="button" id="map-close">رجوع</button>
+      <h2 id="map-sheet-title">حرّك الخريطة لحد ما الدبوس يبقى على باب البيت</h2>
+    </header>
+    <div class="map-sheet-map"><div class="map" id="pick-map"></div><span class="map-pin" aria-hidden="true"></span></div>
+    <footer class="map-sheet-foot">
+      <p class="form-error" id="pick-error" role="alert" hidden></p>
+      <button class="btn btn-block" type="button" id="pick-locate">استخدم مكاني دلوقتي</button>
+      <button class="btn btn-primary btn-block" type="button" id="pick-save">تمام، ده مكاني</button>
+    </footer>
+  </div>
 
   <section id="ready" class="ready" hidden aria-live="assertive">
     <span class="ready-ring" aria-hidden="true"></span>
