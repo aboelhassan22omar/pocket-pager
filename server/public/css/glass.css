@@ -960,3 +960,78 @@
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
+
+/* ---------- /settings: one glass row per section, open on tap ---------- */
+
+.set-row {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.set-row > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 18px;
+  cursor: pointer;
+  list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.set-row > summary::-webkit-details-marker {
+  display: none;
+}
+
+.set-title {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+[data-look='glass'] .set-row h2 {
+  padding: 0;
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+
+.set-row[open] .chev {
+  transform: rotate(135deg) translateY(-3px);
+}
+
+/* The panel inside an open row: no second frame, the row is the glass. */
+[data-look='glass'] .set-row > .panel,
+[data-look='glass'] .set-row > form,
+[data-look='glass'] .set-row > div {
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  animation: glass-open 220ms var(--ease);
+}
+
+[data-look='glass'] .settings {
+  gap: 10px;
+}
+
+[data-look='glass'] .settings textarea.input {
+  min-height: 0;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+[data-look='glass'] .choice:has(input:checked) {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+[data-look='glass'] .drop {
+  border-radius: 18px;
+  background: var(--glass-fill-2);
+}
