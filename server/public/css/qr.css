@@ -94,8 +94,19 @@
   transition: opacity 220ms var(--ease);
 }
 
-.qr-frame img.is-swapping {
-  opacity: 0.25;
+/* The QR building itself (js/qr-build.js): a canvas over the image until the code is whole. */
+.qr-frame,
+.qr-mini {
+  position: relative;
+}
+
+.qr-build {
+  position: absolute;
+  pointer-events: none;
+}
+
+img.is-building {
+  visibility: hidden;
 }
 
 .countdown {

@@ -8,6 +8,8 @@ import {
   BG, brandTheme, contrast, extractAccent, hexToRgb, hslToRgb, MONO_COLOR, readableAccent, rgbToHex, rgbToHsl,
 } from '../public/js/color.js';
 import { reviewHtml } from '../public/js/review.js';
+import { parseQrSvg } from '../public/js/qr-build.js';
+import QRCode from 'qrcode';
 import { mountPoweredBy, AUREXIS_URL, AUREXIS_MARK } from '../public/js/powered.js';
 import { shareMeta } from '../src/views.js';
 import {
@@ -765,5 +767,23 @@ describe('self-serve pages', () => {
     assert.match(html, /href="\/signup"/);
     assert.match(html, /href="\/login"/);
     assert.match(html, /id="calc-n"/);
+  });
+});
+
+describe('the QR that builds itself on the customer screen', () => {
+  test('its dots are exactly the code\'s dark modules, in their places', async () => {
+    const url = 'https://pager.aurexis.cc/s/demo?k=abcdefgh12345678&n=nonce-1';
+    const svg = await QRCode.toString(url, { type: 'svg', errorCorrectionLevel: 'M', margin: 2, color: { dark: '#111214', light: '#ffffff' } });
+    const qr = parseQrSvg(svg);
+    const { modules } = QRCode.create(url, { errorCorrectionLevel: 'M' });
+    const want = [];
+    for (let y = 0; y < modules.size; y++) for (let x = 0; x < modules.size; x++) if (modules.get(y, x)) want.push(`${x + 2},${y + 2}`);
+    assert.equal(qr.size, modules.size + 4);
+    assert.equal(qr.dark, '#111214');
+    assert.deepEqual(qr.modules.map((m) => `${m.x},${m.y}`).sort(), want.sort());
+  });
+
+  test('anything else is not taken for a QR', () => {
+    assert.equal(parseQrSvg('<svg xmlns="http://www.w3.org/2000/svg"></svg>'), null);
   });
 });

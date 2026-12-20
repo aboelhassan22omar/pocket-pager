@@ -1,5 +1,6 @@
 import { applyTheme } from './color.js';
 import { icons } from './icons.js';
+import { showQr } from './qr-build.js';
 import { loadStaffState, staffEvents } from './staff.js';
 import { esc, reloadOnNewVersion, shopIdFromPath } from './util.js';
 import { keepAwake } from './wakelock.js';
@@ -59,7 +60,7 @@ function renderShown() {
   if (shown.length === 1) {
     multi.hidden = true;
     $('qr-frame').hidden = false;
-    swapImage($('qr-img'), orderSvgUrl(shown[0].id));
+    showQr($('qr-img'), orderSvgUrl(shown[0].id));
     $('qr-order').hidden = false;
     $('qr-order').textContent = label(shown[0]);
     $('qr-lead').textContent = 'امسح الكود عشان تتابع طلبك، وموبايلك يرن أول ما يجهز';
@@ -70,24 +71,22 @@ function renderShown() {
     multi.innerHTML = shown.map((s) => `
       <figure class="qr-mini">
         <figcaption class="num">${esc(label(s))}</figcaption>
-        <img src="${esc(orderSvgUrl(s.id))}" alt="كود ${esc(label(s))}" width="220" height="220">
+        <img data-order="${esc(s.id)}" alt="كود ${esc(label(s))}" width="220" height="220">
       </figure>`).join('');
+    // The newest one builds itself; the ones already on screen just show.
+    for (const img of multi.querySelectorAll('img[data-order]')) {
+      showQr(img, orderSvgUrl(img.dataset.order), { animate: img.dataset.order === shown[0].id && !built.has(shown[0].id) });
+    }
     $('qr-lead').textContent = 'كل واحد يمسح الكود اللي عليه رقم طلبه';
   }
+  built.add(shown[0].id);
   $('qr-note').textContent = orderShare
     ? 'معاك حد؟ يقدر يمسح نفس الكود ويتابع نفس الطلب.'
     : 'الكود ده لطلبك انت بس.';
 }
 
-function swapImage(img, src) {
-  const next = new Image();
-  next.addEventListener('load', () => {
-    img.src = src;
-    img.classList.remove('is-swapping');
-  });
-  img.classList.add('is-swapping');
-  next.src = src;
-}
+// Orders whose QR has built itself on screen once (it doesn't build again when the list redraws).
+const built = new Set();
 
 function render(state) {
   qr = state.qr;
@@ -126,7 +125,7 @@ function render(state) {
 
   const dynamic = qr.mode !== 'static';
   const printable = qr.mode !== 'dynamic';
-  swapImage($('qr-img'), svgUrl(dynamic ? 'dynamic' : 'static'));
+  showQr($('qr-img'), svgUrl(dynamic ? 'dynamic' : 'static'));
   $('countdown').hidden = !dynamic;
 
   $('print').hidden = !printable;
@@ -186,7 +185,7 @@ async function boot() {
         clockOffset = info.serverNow - Date.now();
         if (orderMode) return;
         if (modeChanged) reload();
-        else if (info.mode !== 'static') swapImage($('qr-img'), svgUrl('dynamic'));
+        else if (info.mode !== 'static') showQr($('qr-img'), svgUrl('dynamic'));
         if (info.mode !== 'dynamic') $('print-img').src = svgUrl('static');
       },
       'order-qr': (o) => {
