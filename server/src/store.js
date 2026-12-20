@@ -279,6 +279,10 @@ export class BranchStore {
     const linked = Boolean(shop.pos_token && shop.pos_last_event);
     const hit = linked || shop.manual_numbers ? this.#printedWaiting(receipt) ?? this.#posWaiting().find((w) => w.key === receipt) : null;
     if (hit) return hit;
+    // Seen today and no longer waiting, with no open order: voided at the POS, or its order is
+    // over. Waiting would never end, so the customer is told and sent to the cashier.
+    const seen = linked && this.db.prepare(`SELECT state FROM pos_numbers WHERE day = ? AND ref = ?`).get(this.today(), receipt);
+    if (seen && seen.state !== 'waiting') throw new HttpError(410, 'الفاتورة دي اتلغت أو اتقفلت. لو ليك طلب، اسأل الكاشير');
     if (linked) throw new HttpError(409, 'طلبك لسه موصلش من الكاشير. ثواني وهيظهر', { wait: true });
     const number = Number(receipt.match(/(\d+)$/)[1]);
     if (number > MAX_POS_NUMBER) throw new HttpError(400, 'رقم الفاتورة مش مظبوط', { field: 'receipt' });

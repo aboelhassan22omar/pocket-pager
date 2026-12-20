@@ -121,7 +121,9 @@ describe('the POS link, from the owner to the receipt', () => {
     await job('رقم الفاتورة : 30  صالة');
     await job('*** VOID ***  رقم الفاتورة : 30');
     const late = await scan('30');
-    assert.notEqual(late.status, 200, 'a voided receipt makes no order');
+    assert.equal(late.status, 410, 'a voided receipt makes no order');
+    assert.match(late.data.error, /اتلغت/);
+    assert.ok(!late.data.wait, 'the page does not keep waiting for it');
     assert.ok(!(await state()).orders.some((o) => o.number === 30));
   });
 
