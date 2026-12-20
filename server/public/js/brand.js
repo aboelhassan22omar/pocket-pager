@@ -2,7 +2,7 @@ import { mountAnalytics } from './analytics.js';
 import { watchAppUpdates } from './app-update.js';
 import { Chime, DEFAULT_RING, RING_TONES } from './chime.js';
 import { applyTheme } from './color.js';
-import { appInviteText, branchCardHtml, devicesHtml, renewalHtml, renewalInfo } from './dashboard.js';
+import { appInviteText, branchCardHtml, devicesHtml, ownerNeedsHtml, renewalHtml } from './dashboard.js';
 import { openFeatureList } from './features.js';
 import { filePickHtml, openForm } from './forms.js';
 import { icons } from './icons.js';
@@ -132,7 +132,7 @@ function greeting(name) {
 }
 
 /** Today in every branch together: one big number and three small tiles, above the branches. */
-function todayHtml(branches, { renewals = true, name = '' } = {}) {
+function todayHtml(branches, { name = '' } = {}) {
   const sum = (k) => branches.reduce((n, b) => n + (b[k] ?? 0), 0);
   const open = branches.filter((b) => b.screens > 0).length;
   const late = sum('lateToday');
@@ -145,22 +145,7 @@ function todayHtml(branches, { renewals = true, name = '' } = {}) {
     <div class="today-tile"><span>مفتوح دلوقتي</span><strong class="num">${sum('openNow')}</strong></div>
     <div class="today-tile"><span>متأخر</span><strong class="num ${late ? 'is-alert' : ''}">${late}</strong></div>
     <div class="today-tile"><span>الكاشير فاتح</span><strong class="num">${open}/${branches.length}</strong></div>
-    ${renewals ? renewalsDueHtml(branches) : ''}`;
-}
-
-/** Branches to renew within a week (or already late), soonest first. */
-function renewalsDueHtml(branches) {
-  const due = branches
-    .map((b) => ({ b, r: renewalInfo(b.plan, b.lastPayment) }))
-    .filter(({ r }) => r?.soon)
-    .sort((x, y) => (x.b.plan.until ?? 0) - (y.b.plan.until ?? 0));
-  if (!due.length) return '';
-  return `
-    <div class="renewals-due" role="note">
-      <strong>${due.length === 1 ? 'فرع محتاج تجديد قريب' : `${due.length} فروع محتاجة تجديد قريب`}</strong>
-      <ul>${due.map(({ b, r }) => `<li><span>${esc(b.name)}</span><span>${esc(r.title)}</span></li>`).join('')}</ul>
-      <span class="muted small">التجديد بيتم مع Aurexis. كلّمنا قبل المعاد عشان الفرع مايقفش.</span>
-    </div>`;
+    `;
 }
 
 function render() {
@@ -176,7 +161,8 @@ function render() {
   const owner = data.owner.role === 'owner';
   $('plan-banner').innerHTML = planBannerHtml(data);
   $('welcome').innerHTML = welcomeHtml(data);
-  setHtml($('today'), data.branches.length ? todayHtml(data.branches, { renewals: !data.brand.selfServe, name: firstName(who) }) : '');
+  setHtml($('needs'), ownerNeedsHtml(data.branches, { renewals: !data.brand.selfServe }));
+  setHtml($('today'), data.branches.length ? todayHtml(data.branches, { name: firstName(who) }) : '');
   $('branches-head').hidden = !owner || data.demo;
   // Aurexis adds branches; a self-serve brand (SIGNUP=on) adds its own.
   $('add-branch').hidden = !data.brand.selfServe;
@@ -795,6 +781,11 @@ async function boot() {
   $('add-branch').addEventListener('click', () => openAddBranch({
     base, brandId, host: location.host, refresh, goBilling: data.brand.selfServe,
   }));
+  // «محتاج منك»: its buttons do what the branch row's own button does.
+  $('needs').addEventListener('click', (e) => {
+    const el = e.target.closest('button[data-act]');
+    if (el) $('branches').querySelector(`[data-act="${el.dataset.act}"][data-branch="${CSS.escape(el.dataset.branch)}"]`)?.click();
+  });
   $('branches').addEventListener('toggle', (e) => {
     const id = e.target.dataset?.branchRow;
     if (id) (e.target.open ? openRows.add(id) : openRows.delete(id));

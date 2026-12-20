@@ -42,6 +42,56 @@ export function renewalInfo(plan, lastPayment = null) {
   return { title: `التجديد: ${daysText(left)}`, detail: [`الاشتراك لحد ${fmtDay(plan.until)}`, paid].filter(Boolean).join('، '), soon: left <= RENEW_SOON_DAYS };
 }
 
+/** Late orders today before «محتاج منك» brings them up: a slow day, not one slow order. */
+export const LATE_NEEDS_AT = 3;
+
+/**
+ * The owner's «محتاج منك»: what in their branches wants them now, urgent (alert) first.
+ * Each item: { tone: 'alert' | '', branch, text, href? (a page that fixes it), label? }.
+ * Nothing in the list: the card isn't shown. `renewals`: Aurexis renews (not self-serve).
+ */
+export function ownerNeeds(branches, { renewals = true } = {}) {
+  const items = [];
+  for (const b of branches) {
+    if (b.screenAlert) {
+      items.push({ tone: 'alert', branch: b.name, text: `الكاشير مقفول من ${b.screenAlert.closedMinutes} دقيقة، والوقت ده عادةً فيه طلبات. العملاء بيمسحوا الكود ومحدش شايفهم`, href: b.urls?.bar, label: 'افتح الكاشير' });
+    }
+    if (renewals) {
+      const r = renewalInfo(b.plan, b.lastPayment);
+      if (r?.soon) items.push({ tone: b.plan.status === 'trial' || b.plan.status === 'active' ? '' : 'alert', branch: b.name, text: `${r.title}. ${r.detail}` });
+    }
+    if (b.paused && b.plan?.status !== 'suspended') {
+      items.push({ tone: '', branch: b.name, text: 'الفرع مقفول ومش بياخد طلبات. افتحه من «المميزات» أول ما تبقى جاهز', act: 'features', id: b.id, label: 'المميزات' });
+    }
+    if ((b.lateToday ?? 0) >= LATE_NEEDS_AT) {
+      items.push({ tone: '', branch: b.name, text: `${b.lateToday} طلبات اتأخرت النهارده من ${b.ordersToday}` });
+    }
+    const low = b.lowRatings7d ?? [];
+    if (low.length) {
+      const quote = low.find((x) => x.comment)?.comment;
+      items.push({ tone: '', branch: b.name, text: `${low.length === 1 ? 'تقييم واطي' : `${low.length} تقييمات واطية`} الأسبوع ده${quote ? `: «${quote.slice(0, 80)}»` : ''}` });
+    }
+  }
+  return items.sort((a, b) => (b.tone === 'alert') - (a.tone === 'alert'));
+}
+
+/** The card itself; '' when nothing needs the owner. One branch: no branch name on each line. */
+export function ownerNeedsHtml(branches, opts) {
+  const items = ownerNeeds(branches, opts);
+  if (!items.length) return '';
+  const named = branches.length > 1;
+  return `
+    <section class="needs" aria-labelledby="h-needs">
+      <h2 id="h-needs">محتاج منك <span class="needs-count num">${items.length}</span></h2>
+      <ul>${items.map((it) => `
+        <li data-tone="${it.tone}">
+          <span>${named ? `<strong>${esc(it.branch)}:</strong> ` : ''}${esc(it.text)}</span>
+          ${it.href ? `<a class="btn btn-sm" href="${esc(it.href)}" target="_blank" rel="noopener">${esc(it.label)}</a>`
+    : it.act ? `<button class="btn btn-sm" data-act="${esc(it.act)}" data-branch="${esc(it.id)}" type="button">${esc(it.label)}</button>` : ''}
+        </li>`).join('')}</ul>
+    </section>`;
+}
+
 export function renewalHtml(plan, lastPayment) {
   const r = renewalInfo(plan, lastPayment);
   if (!r) return '';

@@ -29,6 +29,20 @@ function branchStats(ctx, shop, { since, now }) {
   };
 }
 
+/**
+ * The cashier screen's «النهارده»: this business day's orders, the middle time from order to
+ * ready (minutes, null before the first ready order), and how many took longer than «اتأخر».
+ */
+export function branchToday({ config }, ctx, shop, now = Date.now()) {
+  const branch = ctx.branch;
+  const since = businessDayStart(branchTz(branch, config), branch.day_start_hour ?? 0, now);
+  const { ordersToday, lateToday } = branchStats(ctx, shop, { since, now });
+  const prep = ctx.store.db.prepare(`SELECT ready_at - created_at AS ms FROM orders
+    WHERE created_at >= ? AND ready_at IS NOT NULL AND ready_at >= created_at`).all(since).map((r) => Number(r.ms));
+  const mid = median(prep);
+  return { orders: ordersToday, late: lateToday, prepMinutes: mid == null ? null : Math.max(1, Math.round(mid / 60_000)) };
+}
+
 const WEEK = 7 * 86_400_000;
 
 function ratingSummary(ctx, now) {

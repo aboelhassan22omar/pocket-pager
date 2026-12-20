@@ -16,6 +16,7 @@ import { openSse } from '../sse.js';
 import { newStaticKey, QR_MODES, SHOP_ID_RE } from '../store.js';
 import { appleStatus, barOrder, barShop, orderUrl, qrInfo } from '../views.js';
 import { buildId } from '../build.js';
+import { branchToday } from '../aggregate.js';
 
 const STATUS_TARGETS = ['preparing', 'ready', 'picked', 'cancelled'];
 export const PAUSED_TEXT = 'الفرع مقفول مؤقتًا. اسأل الكاشير';
@@ -184,6 +185,8 @@ export default async function barRoutes(app, deps) {
         apple: appleStatus(config, notifier.apnsReady),
         plan: planView(req.ctx.branch),
         counter: req.ctx.store.counter(),
+        // «النهارده» under the counter: orders, middle prep time, late.
+        today: branchToday({ config }, req.ctx, shop),
         // Who is signed in: a cashier with their own PIN, or the branch PIN (null).
         staff: req.staff ? { name: req.staff.name } : null,
         announcements: announcementsFor(req.ctx.branch.id),

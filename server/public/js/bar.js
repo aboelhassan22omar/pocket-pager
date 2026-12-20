@@ -765,6 +765,18 @@ function renderAnnouncements(list) {
     <button class="btn btn-primary" type="button" data-read="${first.id}">تمام، قريتها</button>`;
 }
 
+/** «النهارده» under the counter: hidden until the day's first order. */
+function renderToday(today) {
+  const box = $('today-bar');
+  box.hidden = !today?.orders;
+  if (box.hidden) return;
+  $('today-orders').textContent = String(today.orders);
+  $('today-prep').textContent = today.prepMinutes == null ? '—' : String(today.prepMinutes);
+  $('today-prep-unit').hidden = today.prepMinutes == null;
+  $('today-late').textContent = String(today.late);
+  $('today-late').classList.toggle('is-alert', today.late > 0);
+}
+
 function renderPaused(shop) {
   $('paused-banner').hidden = !shop.paused;
 }
@@ -779,6 +791,7 @@ function applyState(state) {
   $('staff-name').hidden = !state.staff;
   $('staff-name').textContent = state.staff ? state.staff.name : '';
   renderCounter(state.counter);
+  renderToday(state.today);
   lateAfterMs = (state.shop.lateAfterMinutes ?? 10) * 60_000;
   drivers = state.drivers ?? [];
   setModes(state.shop);

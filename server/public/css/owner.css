@@ -132,45 +132,74 @@
   flex: 1 1 0;
 }
 
-.renewals-due {
-  grid-column: 1 / -1;
-  min-width: 0;
+/* «محتاج منك»: only when something wants the owner; red lines (urgent) first. */
+.needs {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent);
-  border-radius: var(--r-tile);
-  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+  margin-block: 4px 12px;
 }
 
-.renewals-due ul {
+.needs h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.needs-count {
+  min-width: 24px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+.needs ul {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
-  gap: 4px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--fs-sm);
 }
 
-.renewals-due li {
+.needs li {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
-.renewals-due li span:first-child {
+.needs li > span {
+  flex: 1 1 220px;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.renewals-due li span:last-child {
-  flex: none;
-  color: var(--danger);
+.needs li[data-tone='alert'] {
+  border-inline-start-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+}
+
+[data-look='glass'] .needs li {
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+[data-look='glass'] .needs li[data-tone='alert'] {
+  border-inline-start-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
 }
 
 /* ---------- the owner's own app ---------- */
