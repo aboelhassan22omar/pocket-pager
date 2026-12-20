@@ -741,3 +741,222 @@
 [data-look='glass'] .branch-row .card-actions .btn {
   white-space: nowrap;
 }
+
+/* ---------- /bar: the cashier's tablet ---------- */
+
+[data-look='glass'] .topbar {
+  background: color-mix(in srgb, var(--glass-night) 62%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+/* The next number: the warm card, + is the big orange key. */
+[data-look='glass'] .counter {
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+  border-radius: 24px;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 24%, transparent), color-mix(in srgb, var(--accent) 5%, transparent)),
+    color-mix(in srgb, var(--glass-night) 70%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+[data-look='glass'] #count-plus {
+  width: 72px;
+  min-height: 72px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--glass-grad);
+  box-shadow: var(--glass-glow);
+  font-size: 2.1rem;
+  font-weight: 700;
+}
+
+[data-look='glass'] #count-minus {
+  width: 58px;
+  min-height: 58px;
+  border-radius: 18px;
+  background: var(--glass-fill-2);
+}
+
+[data-look='glass'] .counter-next strong {
+  font-weight: 700;
+}
+
+/* Tiles: glass; a pill says what it is, colour only where a state needs it. */
+[data-look='glass'] .tile {
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 22px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  align-content: start;
+}
+
+[data-look='glass'] .tile-num {
+  font-weight: 700;
+  text-align: start;
+}
+
+[data-look='glass'] .tile-status {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--text);
+  font-weight: 600;
+}
+
+[data-look='glass'] .tile-time {
+  color: var(--muted);
+}
+
+.tile-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+[data-look='glass'] .tile-hint .tile-gift {
+  position: static;
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+[data-look='glass'] .tile-type {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+/* Just came in: the warm one. */
+[data-look='glass'] .tile[data-recent='true'] {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--glass-fill));
+}
+
+[data-look='glass'] .tile[data-recent='true'] .tile-status,
+[data-look='glass'] .tile[data-delivery='true'][data-status='preparing']:not(.is-late) .tile-status,
+[data-look='glass'] .tile[data-status='out_for_delivery'] .tile-status {
+  background: #FFB020;
+  color: #1B1206;
+}
+
+/* Ready: the only green, glowing while the customer's phone rings. */
+[data-look='glass'] .tile[data-status='ready'] {
+  border-color: rgb(34 211 154 / 0.55);
+  background: rgb(34 211 154 / 0.16);
+  color: var(--text);
+  box-shadow: 0 0 0 1px rgb(34 211 154 / 0.15), 0 14px 40px rgb(34 211 154 / 0.18);
+  animation: glass-ring-glow 2.4s ease-in-out infinite;
+}
+
+[data-look='glass'] .tile[data-status='ready'] .tile-status {
+  background: #22D39A;
+  color: #04281C;
+}
+
+[data-look='glass'] .tile[data-status='ready'] .tile-hint {
+  color: #7DEBC6;
+}
+
+[data-look='glass'] .tile[data-status='ready'] .tile-foot {
+  color: var(--muted);
+}
+
+@keyframes glass-ring-glow {
+  50% {
+    box-shadow: 0 0 0 1px rgb(34 211 154 / 0.35), 0 14px 48px rgb(34 211 154 / 0.34);
+  }
+}
+
+/* Late: red, and nothing else is. */
+[data-look='glass'] .tile.is-late {
+  border-color: rgb(240 69 58 / 0.6);
+  background: rgb(240 69 58 / 0.12);
+}
+
+[data-look='glass'] .tile.is-late .tile-status {
+  background: #D93A30;
+  color: #fff;
+}
+
+[data-look='glass'] .tile.is-late .tile-time {
+  color: #FFB4AE;
+}
+
+[data-look='glass'] .tile[data-status='out_for_delivery'] {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: var(--glass-fill);
+}
+
+/* Four across on a tablet, like the design. */
+@media (min-width: 900px) {
+  [data-look='glass'] .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+[data-look='glass'] .guide,
+[data-look='glass'] .manual,
+[data-look='glass'] .new-delivery {
+  border-radius: 20px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+[data-look='glass'] .sheet {
+  border-radius: 26px 26px 0 0;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-look='glass'] .tile[data-status='ready'] {
+    animation: none;
+  }
+}
+
+/* Two tiles across on a phone: the pill says «جاهز» alone. */
+@media (max-width: 599.98px) {
+  .tile-ringing {
+    display: none;
+  }
+}
+
+/* ---------- /qr: the code screen by the till ---------- */
+
+[data-look='glass'] .qr-shop {
+  font-weight: 700;
+}
+
+/* The code sits on a white card with the café's colour glowing behind it. */
+[data-look='glass'] .qr-frame {
+  position: relative;
+  box-shadow:
+    0 0 0 10px color-mix(in srgb, var(--accent) 18%, transparent),
+    0 30px 80px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+[data-look='glass'] .countdown-track {
+  height: 6px;
+  background: var(--glass-fill-2);
+}
+
+[data-look='glass'] .countdown-track span {
+  background: var(--glass-grad);
+}
+
+[data-look='glass'] .qr-back,
+[data-look='glass'] #print {
+  border: 1px solid var(--line);
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}

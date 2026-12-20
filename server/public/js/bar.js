@@ -9,6 +9,7 @@ const LONG_PRESS_MS = 500;
 const MOVE_CANCEL_PX = 10;
 const STATUS_LABEL = { preparing: 'بيتحضّر', ready: 'جاهز', out_for_delivery: 'في الطريق' };
 const LATE_CHIME_KEY = 'sp:late-chime';
+const NEW_MS = 60_000;
 
 const $ = (id) => document.getElementById(id);
 const shopId = shopIdFromPath(location.pathname);
@@ -87,25 +88,35 @@ const pickedToast = (o, updated, product) => {
   return product ? `رقم ${receiptNo(updated)} اتسلّم، وخد ختم` : `رقم ${receiptNo(updated)} اتسلّم`;
 };
 
+// A tile: what it is now (a pill) and how long, the number big, and one line under it, which
+// says what the next tap does or what the order is (a takeaway receipt, a delivery).
 function tileHtml(o) {
   const late = isLate(o);
   const icon = o.status === 'ready' ? icons.bell(14) : o.status === 'out_for_delivery' ? icons.scooter(14) : icons.clock(14);
   const rings = o.status === 'ready' && o.notifyCount > 1 ? ` ×${o.notifyCount}` : '';
+  const isNew = fresh.has(o.id);
+  // «جديد» for its first minute, so a cashier looking up sees what just came in.
+  const recent = serverNow() - o.createdAt < NEW_MS;
   let label = late ? 'متأخر' : STATUS_LABEL[o.status];
-  if (o.status === 'out_for_delivery' && o.driver) label = `مع ${o.driver.name}`;
+  if (o.status === 'ready') label = `جاهز${rings}`;
+  else if (o.status === 'preparing' && recent && !late) label = 'جديد';
+  else if (isDelivery(o) && o.status === 'preparing' && !late) label = 'توصيل';
+  let hint = o.status === 'ready' ? 'دوسة = استلم' : 'دوسة = جاهز';
+  if (o.status === 'out_for_delivery') hint = o.driver ? `مع ${o.driver.name} · في الطريق` : 'في الطريق';
+  else if (o.receipt) hint = `تيكاواي · فاتورة ${o.receipt}`;
+  else if (isDelivery(o) && o.status === 'preparing') hint = 'دوسة = اختار المندوب';
   const gift = hasReward(o);
   return `
-    <button class="tile${fresh.has(o.id) ? ' is-new' : ''}${late ? ' is-late' : ''}" role="listitem" type="button"
-            data-id="${esc(o.id)}" data-status="${esc(o.status)}"
+    <button class="tile${isNew ? ' is-new' : ''}${late ? ' is-late' : ''}" role="listitem" type="button"
+            data-id="${esc(o.id)}" data-status="${esc(o.status)}"${recent && o.status === 'preparing' && !late ? ' data-recent="true"' : ''}${isDelivery(o) ? ' data-delivery="true"' : ''}
             aria-label="طلب ${esc(receiptNo(o))}${o.receipt ? `، فاتورة ${esc(o.receipt)}` : ''}، ${esc(label)}${gift ? '، عليه مكافأة' : ''}">
-      ${gift ? `<span class="tile-gift" title="عليه مكافأة">${icons.gift(16)}</span>` : ''}
-      <span class="tile-num num">${esc(receiptNo(o))}</span>
-      ${o.receipt ? `<span class="tile-receipt">فاتورة <span class="num">${esc(o.receipt)}</span></span>` : ''}
-      ${isDelivery(o) ? `<span class="tile-type">${icons.scooter(16)}توصيل${o.customer ? ` <span class="num" dir="ltr">${esc(o.customer.phone)}</span>` : ''}</span>` : ''}
       <span class="tile-foot">
-        <span class="tile-status">${icon}<span class="tile-label">${esc(label)}${esc(rings)}</span></span>
-        <span>${esc(elapsedLabel(o.createdAt))}</span>
+        <span class="tile-status">${icon}<span class="tile-label">${esc(label)}${o.status === 'ready' ? '<span class="tile-ringing"> · بيرن</span>' : ''}</span></span>
+        <span class="tile-time">${esc(elapsedLabel(o.createdAt))}</span>
       </span>
+      <span class="tile-num num">${esc(receiptNo(o))}</span>
+      <span class="tile-hint">${gift ? `<span class="tile-gift" title="عليه مكافأة">${icons.gift(14)}</span>` : ''}<span class="tile-label">${esc(hint)}</span></span>
+      ${isDelivery(o) && o.customer ? `<span class="tile-type num" dir="ltr">${esc(o.customer.phone)}</span>` : ''}
     </button>`;
 }
 
