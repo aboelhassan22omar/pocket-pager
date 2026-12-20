@@ -388,6 +388,15 @@ export default async function superRoutes(app, deps) {
       return { ok: true };
     });
 
+    // «شغّل الشرح»: the first-run tour, now, on that device's open screen.
+    s.post('/brands/:brand/devices/:device/tour', async (req) => {
+      const device = brandDevice(req);
+      if (!screens.deviceOnline(device.id)) throw new HttpError(409, 'الجهاز ده مش متصل دلوقتي، فمش هيوصله');
+      bus.emit(channels(device.branch_id).bar, 'tour', { deviceId: device.id });
+      audit(req, 'device.tour', { brandId: device.brand_id, branchId: device.branch_id, detail: { name: device.name } });
+      return { ok: true };
+    });
+
     s.post('/brands/:brand/devices/:device/revoke', async (req) => {
       const device = brandDevice(req);
       control.revokeDevice(device.id);
@@ -477,6 +486,16 @@ export default async function superRoutes(app, deps) {
       const branch = control.restoreBranch(ctx.branch.id);
       audit(req, 'branch.restore', { ...req.audit, detail: days ? { trialDays: days } : null });
       return { plan: planView(branch) };
+    });
+
+    // «شغّل الشرح تاني»: every screen of the branch (cashier, QR, the owner's dashboard) shows the
+    // first-run tour again: the open ones now, the others the next time they open.
+    s.post('/branches/:branch/tour', async (req) => {
+      const ctx = branchCtx(req);
+      const shop = ctx.store.updateShop({ tour_rev: (ctx.store.getShop().tour_rev ?? 0) + 1 });
+      bus.emit(channels(ctx.branch.id).bar, 'tour', { tourRev: shop.tour_rev });
+      audit(req, 'branch.tour', { brandId: ctx.branch.brand_id, branchId: ctx.branch.id });
+      return { ok: true, tourRev: shop.tour_rev };
     });
 
     s.post('/branches/:branch/rename', async (req) => {

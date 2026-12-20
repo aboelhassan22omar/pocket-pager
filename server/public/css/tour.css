@@ -1,0 +1,138 @@
+/* The first-run tour (js/tour.js): the screen dark, one control lit, a card with its words. */
+
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  animation: tour-in 0.25s ease-out;
+}
+
+.tour.is-out {
+  opacity: 0;
+  transition: opacity 0.2s ease-in;
+}
+
+/* Catches taps on the dark part (the dark itself is the light's shadow). */
+.tour-shade {
+  position: absolute;
+  inset: 0;
+}
+
+/* The lit control: a hole in the dark, with a ring that breathes. */
+.tour-light {
+  position: absolute;
+  border-radius: 18px;
+  box-shadow: 0 0 0 200vmax rgba(3, 6, 14, 0.8);
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  pointer-events: none;
+  transition: left 0.35s cubic-bezier(0.3, 0.7, 0.2, 1), top 0.35s cubic-bezier(0.3, 0.7, 0.2, 1),
+    width 0.35s cubic-bezier(0.3, 0.7, 0.2, 1), height 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.tour-light::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid var(--accent);
+  animation: tour-ring 1.6s ease-out infinite;
+}
+
+.tour-card {
+  position: absolute;
+  display: grid;
+  gap: 8px;
+  padding: 18px 18px 14px;
+  border-radius: 22px;
+  background: rgba(19, 27, 48, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+  color: var(--text);
+  opacity: 0;
+  transform: translateY(6px) scale(0.98);
+  transition: opacity 0.22s ease-out, transform 0.22s ease-out, left 0.35s ease, top 0.35s ease;
+}
+
+.tour-card.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+.tour-count {
+  margin: 0;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.tour-title {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.tour-text {
+  margin: 0;
+  color: rgba(245, 247, 251, 0.82);
+  line-height: 1.7;
+}
+
+.tour-dots {
+  display: flex;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.tour-dots i {
+  width: 18px;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.18);
+  transition: background 0.2s;
+}
+
+.tour-dots i.is-on {
+  background: var(--accent);
+}
+
+.tour-actions .btn {
+  white-space: nowrap;
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.tour-skip {
+  margin-inline-start: auto;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  color: rgba(245, 247, 251, 0.6);
+}
+
+@keyframes tour-in {
+  from { opacity: 0; }
+}
+
+@keyframes tour-ring {
+  from { transform: scale(1); opacity: 0.9; }
+  to { transform: scale(1.12, 1.35); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour,
+  .tour-light::after {
+    animation: none;
+  }
+
+  .tour-light,
+  .tour-card {
+    transition: none;
+  }
+}

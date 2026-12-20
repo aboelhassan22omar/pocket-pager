@@ -1,4 +1,5 @@
 import { mountAnalytics } from './analytics.js';
+import { maybeTour } from './tour.js';
 import { watchAppUpdates } from './app-update.js';
 import { Chime, DEFAULT_RING, RING_TONES } from './chime.js';
 import { applyTheme } from './color.js';
@@ -720,6 +721,20 @@ async function refresh() {
   }
 }
 
+// The first-run tour of the dashboard (js/tour.js); what isn't on the screen is left out.
+const shownOf = (selector) => () => [...document.querySelectorAll(selector)].find((el) => el.getClientRects().length);
+const TOUR = [
+  { el: '#today', title: 'النهارده', text: 'طلبات النهارده في كل فروعك، وبتجهز في قد إيه، وكام طلب اتأخر. بيتحدّث لوحده.' },
+  { el: '#needs', title: 'محتاج منك', text: 'أي حاجة في فرع محتاجة منك تتصرف فيها بتظهر هنا، وجنبها الزرار اللي يحلها.' },
+  { el: shownOf('.branch-row > summary'), title: 'فروعك', text: 'دوس على أي فرع يفتح: طلباته، وشاشاته شغالة ولا لأ، وكل حاجة تخصه.' },
+  { el: shownOf('[data-act="links"]'), title: 'تشغيل الفرع', text: 'من هنا لينكات شاشة الكاشير وشاشة الكود، تفتحها على أجهزة الفرع.' },
+  { el: shownOf('[data-act="features"]'), title: 'المميزات', text: 'التوصيل، وكارت الولاء، والربط بسيستم الكاشير، وغيرها: كل ميزة بمفتاح، تشغّلها وتقفلها براحتك.' },
+  { el: shownOf('[data-act="staff"]'), title: 'الكاشيرز', text: 'كل كاشير بالـ PIN بتاعه، وتعرف مين اشتغل إمتى.' },
+  { el: '#broadcast', title: 'رسالة للفروع', text: 'ابعت رسالة تظهر على شاشة الكاشير في فرع أو في كل الفروع.' },
+  { el: '#add-branch', title: 'ضيف فرع', text: 'فرع جديد بشاشاته في دقيقة.' },
+  { el: shownOf('[data-tabs]'), title: 'باقي الأقسام', text: 'التحليلات، وتطبيقك وتطبيق الكاشير، وصوت الرنة، والكلام اللي العميل بيشوفه، وحسابك.' },
+];
+
 async function boot() {
   reloadOnNewVersion();
   for (;;) {
@@ -739,6 +754,7 @@ async function boot() {
   showTab(firstTab());
   addEventListener('hashchange', () => showTab(location.hash.slice(1)));
   render();
+  maybeTour('owner', TOUR, { rev: Math.max(0, ...data.branches.map((b) => b.tourRev ?? 0)), delay: 900 });
   await Promise.all([loadApp(), loadOwnerApp(), loadTexts(), loadRing()]);
   mountAnalytics($('analytics'), { base, branches: data.branches });
   $('app-body').addEventListener('click', (e) => {

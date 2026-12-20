@@ -3,6 +3,7 @@ import { watchAppUpdates } from './app-update.js';
 import { accentFromImage, applyTheme } from './color.js';
 import { icons } from './icons.js';
 import { loadStaffState, staffEvents, toast } from './staff.js';
+import { maybeTour } from './tour.js';
 import { api, elapsedLabel, esc, holdReloadWhile, reloadOnNewVersion, serverNow, shopIdFromPath, syncClock } from './util.js';
 
 const LONG_PRESS_MS = 500;
@@ -834,6 +835,19 @@ function applyState(state) {
   renderGrid();
 }
 
+// The first-run tour of this screen (js/tour.js); a step whose control is off is left out.
+const TOUR = [
+  { el: '.counter-text', title: 'الرقم الجاي', text: 'ده الرقم اللي العميل هياخده لما يعمل سكان للكود. بيزيد لوحده مع كل عميل، ومش محتاج تعمل حاجة.' },
+  { el: '#count-plus', title: 'عميل من غير موبايل؟', text: 'دوس + وقوله الرقم بصوتك. ده كمان للديليفري بالتليفون أو أي طلب من غير سكان.' },
+  { el: '#count-minus', title: 'دوست بالغلط؟', text: 'دوس − يرجّع الرقم واحد لورا.' },
+  { el: '#manual', title: 'رقم فاتورة التيكاواي', text: 'اكتب رقم الفاتورة ودوس «ضيف»، وأول عميل يعمل سكان بعدها بياخد رقمها هو.' },
+  { el: '#new-delivery', title: 'توصيل جديد', text: 'اكتب موبايل العميل، ويوصله لينك على واتساب يتابع بيه طلبه لحد باب بيته.' },
+  { el: () => (document.querySelector('#grid .tile') ? $('grid') : $('empty')), title: 'هنا الطلبات', text: 'كل عميل يعمل سكان طلبه يظهر هنا. دوسة على الطلب لما يجهز: موبايل العميل يرن. ودوسة تانية لما يستلمه.' },
+  { el: '#today-bar', title: 'النهارده', text: 'عدد طلبات النهارده، والطلب بياخد قد إيه لحد ما يجهز، وكام واحد اتأخر.' },
+  { el: '#link-qr', title: 'شاشة الكود', text: 'افتحها على تابلت أو شاشة قدّام العميل. الكود بيتغيّر لوحده، والعميل يمسحه بكاميرا موبايله.' },
+  { el: '#link-settings', title: 'الإعدادات', text: 'الصوت، والرسايل اللي العميل بيشوفها، ورقم الـ PIN. ولو حاجة وقفت، من هنا.' },
+];
+
 async function boot() {
   reloadOnNewVersion();
   let state;
@@ -861,6 +875,7 @@ async function boot() {
   $('manual').addEventListener('submit', addReceipt);
   $('manual-cancel').addEventListener('click', cancelReceipt);
   $('count-minus').addEventListener('click', () => adjustCount(-1));
+  maybeTour('bar', TOUR, { rev: state.shop?.tourRev ?? 0 });
 
   $('sheet').addEventListener('click', (e) => {
     if (e.target === $('sheet')) return closeSheet();

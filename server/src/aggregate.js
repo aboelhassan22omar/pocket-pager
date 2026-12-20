@@ -124,6 +124,7 @@ function branchSummary(deps, branch, now, { withPin = false, apps = {} } = {}) {
     orderShare: shop?.order_share == null ? true : Boolean(shop.order_share),
     printAgent: printAgentView(shop),
     location: shop?.lat != null ? { lat: shop.lat, lng: shop.lng } : null,
+    tourRev: shop?.tour_rev ?? 0,
     promoImageUrl: shop?.promo_image ? `/media/b/${branch.id}/${shop.promo_image}` : null,
     promoStartsAt: shop?.promo_starts_at ?? null,
     promoEndsAt: shop?.promo_ends_at ?? null,
