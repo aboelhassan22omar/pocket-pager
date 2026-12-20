@@ -58,7 +58,8 @@ export function tripView(order, shop) {
     to,
     leftAt: order.status === 'out_for_delivery' ? order.out_at ?? null : null,
     minutes: from && to ? tripMinutes(from, to) : null,
-    // The page asks for the door until the order leaves.
-    canSet: order.status === 'preparing' || order.status === 'ready',
+    // The page asks for the door while the order is open, on its way too (a customer who never
+    // saved it still gets the map; the cashier's link to it updates at once).
+    canSet: ['preparing', 'ready', 'out_for_delivery'].includes(order.status),
   };
 }

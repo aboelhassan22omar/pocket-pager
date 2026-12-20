@@ -74,12 +74,18 @@ describe('the delivery map, from the owner to the customer', () => {
     await bar.post(`/api/bar/map-a/orders/${o.id}/dispatch`, { driverId: driver.id });
     trip = (await customer(o.id)).data.trip;
     assert.ok(trip.leftAt > 0, 'the driver left: the map moves from now');
-    assert.equal(trip.canSet, false);
-    assert.equal((await setDoor(o.id, ZAMALEK)).status, 409, 'on its way: call the driver instead');
+    assert.equal(trip.canSet, true, 'on its way the door can still be set (a customer who never saved it)');
+    const moved = await setDoor(o.id, { lat: 30.052, lng: 31.201 });
+    assert.equal(moved.status, 200);
+    assert.deepEqual(moved.data.trip.to, { lat: 30.052, lng: 31.201 });
+    assert.equal((await bar.get('/api/bar/map-a/state')).data.orders.find((x) => x.id === o.id).mapUrl,
+      'https://www.google.com/maps/search/?api=1&query=30.052,31.201', 'the cashier\'s link follows');
 
     await bar.post(`/api/bar/map-a/orders/${o.id}/status`, { status: 'picked' });
     const closed = (await customer(o.id)).data.trip;
     assert.equal(closed.to, null, 'the door is forgotten when the order closes');
+    assert.equal(closed.canSet, false);
+    assert.equal((await setDoor(o.id, ZAMALEK)).status, 409, 'closed: no more door');
   });
 
   test('a pickup order has no map, and its door can\'t be set', async () => {

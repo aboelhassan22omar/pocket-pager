@@ -89,49 +89,68 @@ function marker(className, html) {
   return el;
 }
 
-/** The way and the moving driver. `onTick({ left, progress })` runs as the driver moves. */
+/** The door alone (the branch is not on the map yet). */
+function doorMap(ml, container, trip, homeIcon) {
+  const map = newMap(ml, container, { center: lngLat(trip.to), zoom: 15, interactive: false });
+  const home = new ml.Marker({ element: marker('map-mark map-mark-home', homeIcon) }).setLngLat(lngLat(trip.to)).addTo(map);
+  return {
+    update(next) {
+      home.setLngLat(lngLat(next.to));
+      map.setCenter(lngLat(next.to));
+    },
+    destroy: () => map.remove(),
+  };
+}
+
+/**
+ * The way and the moving driver. `onTick({ left, progress })` runs as the driver moves. The map
+ * only shows (no drag or zoom): the page scrolls over it. Without the branch's place (`from`
+ * null) it shows the door alone.
+ */
 export async function tripMap(container, trip, { onTick, accent = '#ff8a3d', shopIcon = '', homeIcon = '', bikeIcon = '' } = {}) {
   const ml = await maplibre();
+  container.classList.add('is-still');
+  if (!trip.from) return doorMap(ml, container, trip, homeIcon);
   let current = trip;
   let path = arc(current.from, current.to);
-  const map = newMap(ml, container, { center: lngLat(current.from), zoom: 13 });
+  const map = newMap(ml, container, { center: lngLat(current.from), zoom: 13, interactive: false });
   const fit = () => map.fitBounds(new ml.LngLatBounds(lngLat(current.from), lngLat(current.from)).extend(lngLat(current.to)),
     { padding: { top: 92, bottom: 44, left: 44, right: 44 }, duration: 0, maxZoom: 16 });
   const route = () => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: path } });
-  let bike = null;
-  let shop = null;
-  let home = null;
+  // The markers, the moving driver and the time start at once, not after the map's style has
+  // loaded: a slow (or down) map service must never leave the customer without them.
+  fit();
+  const shop = new ml.Marker({ element: marker('map-mark map-mark-shop', shopIcon) }).setLngLat(lngLat(current.from)).addTo(map);
+  const home = new ml.Marker({ element: marker('map-mark map-mark-home', homeIcon) }).setLngLat(lngLat(current.to)).addTo(map);
+  const bike = new ml.Marker({ element: marker('map-mark map-mark-bike', bikeIcon) }).setLngLat(path[0]).addTo(map);
   let frame = 0;
+  const tick = () => {
+    const p = tripProgress(current);
+    const at = p.progress * (path.length - 1);
+    const i = Math.floor(at);
+    const f = at - i;
+    const a = path[i];
+    const b = path[Math.min(i + 1, path.length - 1)];
+    bike.setLngLat([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+    onTick?.(p);
+    frame = setTimeout(tick, 1000);
+  };
+  tick();
+  // The way itself is a layer of the map: drawn once the style is there.
   map.on('load', () => {
     map.addSource('route', { type: 'geojson', data: route() });
     map.addLayer({ id: 'route-glow', type: 'line', source: 'route', paint: { 'line-color': accent, 'line-width': 10, 'line-opacity': 0.22, 'line-blur': 4 } });
     map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round' }, paint: { 'line-color': accent, 'line-width': 4, 'line-dasharray': [1, 1.6] } });
-    fit();
-    shop = new ml.Marker({ element: marker('map-mark map-mark-shop', shopIcon) }).setLngLat(lngLat(current.from)).addTo(map);
-    home = new ml.Marker({ element: marker('map-mark map-mark-home', homeIcon) }).setLngLat(lngLat(current.to)).addTo(map);
-    bike = new ml.Marker({ element: marker('map-mark map-mark-bike', bikeIcon) }).setLngLat(path[0]).addTo(map);
-    const tick = () => {
-      const p = tripProgress(current);
-      const at = p.progress * (path.length - 1);
-      const i = Math.floor(at);
-      const f = at - i;
-      const a = path[i];
-      const b = path[Math.min(i + 1, path.length - 1)];
-      bike.setLngLat([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
-      onTick?.(p);
-      frame = setTimeout(tick, 1000);
-    };
-    tick();
   });
   return {
     update(next) {
       const moved = next.to.lat !== current.to.lat || next.to.lng !== current.to.lng || next.from.lat !== current.from.lat || next.from.lng !== current.from.lng;
       current = next;
-      if (!moved || !map.getSource('route')) return;
+      if (!moved) return;
       path = arc(current.from, current.to);
-      map.getSource('route').setData(route());
-      shop?.setLngLat(lngLat(current.from));
-      home?.setLngLat(lngLat(current.to));
+      map.getSource('route')?.setData(route());
+      shop.setLngLat(lngLat(current.from));
+      home.setLngLat(lngLat(current.to));
       fit();
     },
     destroy() {

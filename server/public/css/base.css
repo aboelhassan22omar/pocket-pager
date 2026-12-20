@@ -489,20 +489,34 @@ select {
   align-items: center;
   height: calc(var(--footer-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
-  background: var(--bg);
-  border-top: 1px solid var(--line);
+  /* Night glass, like the cards: the page's glows show through, softly blurred. */
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--bg) 70%, transparent));
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
   pointer-events: none;
 }
 
+/* The name in a small frosted pill. */
 .powered-by a {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 10px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--surface-2) 70%, transparent),
+    color-mix(in srgb, var(--surface) 55%, transparent));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent);
   color: var(--muted);
   font-size: var(--fs-xs);
   text-decoration: none;
   pointer-events: auto;
+  transition: box-shadow 160ms ease;
+}
+
+.powered-by a:hover {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 /* The Aurexis mark beside the name. */

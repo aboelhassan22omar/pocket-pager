@@ -214,7 +214,7 @@ export function createService({ control, tenants, bus, notifier, screens, config
    */
   function setDestination(ctx, shop, order, point) {
     if ((order.order_type ?? 'pickup') !== 'delivery') throw new HttpError(409, 'ده مش طلب توصيل');
-    if (!['preparing', 'ready'].includes(order.status)) throw new HttpError(409, 'الطلب خرج خلاص، كلّم المندوب لو المكان اتغيّر');
+    if (!['preparing', 'ready', 'out_for_delivery'].includes(order.status)) throw new HttpError(409, 'الطلب ده اتقفل خلاص');
     if (point && shop.lat != null && distanceKm({ lat: shop.lat, lng: shop.lng }, point) > MAX_TRIP_KM) {
       throw new HttpError(400, 'المكان ده بعيد أوي عن الفرع. حرّك الخريطة لمكانك', { field: 'location' });
     }

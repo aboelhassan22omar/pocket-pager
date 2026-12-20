@@ -208,84 +208,116 @@ function renderDriver() {
 }
 
 // ---- the delivery map: the customer's door, then the way and the driver ----
-// The map library loads only when a map first shows (js/delivery-map.js).
+// The map library loads only when a map first shows (js/delivery-map.js). The door is picked on
+// a full-screen map opened by a tap, never on the page itself: a finger scrolling the page must
+// not move it. The trip map only shows (the page scrolls over it).
 
-const trip = { pick: null, track: null, changing: false, orderId: null, busy: false };
+const trip = { pick: null, track: null, trackKey: '', orderId: null, busy: false };
 
-function closeTripMaps() {
-  trip.pick?.destroy();
+function closeTrack() {
   trip.track?.destroy();
-  trip.pick = null;
   trip.track = null;
+  trip.trackKey = '';
 }
 
 function renderTrip() {
   const t = order.trip;
   if (trip.orderId !== order.id) {
-    closeTripMaps();
-    trip.changing = false;
+    closePicker();
+    closeTrack();
     trip.orderId = order.id;
   }
-  const pick = Boolean(t?.canSet && (!t.to || trip.changing));
-  const set = Boolean(t?.canSet && t.to && !trip.changing);
-  const track = Boolean(order.status === 'out_for_delivery' && t?.from && t?.to && t?.leftAt && t?.minutes);
+  const out = order.status === 'out_for_delivery';
+  const pick = Boolean(t?.canSet && !t.to);
+  const set = Boolean(t?.canSet && t.to && !out);
+  const track = Boolean(out && t?.to && t?.leftAt);
   $('trip-pick').hidden = !pick;
   $('trip-set').hidden = !set;
   $('trip-track').hidden = !track;
+  if (pick) {
+    $('pick-hint').textContent = out
+      ? 'المندوب خرج بطلبك. حدد باب البيت على الخريطة عشان يوصلك على طول، وتشوفه وهو جاي.'
+      : 'حدد باب البيت على الخريطة، عشان المندوب يوصل على طول وتشوفه وهو جاي.';
+    $('pick-open-icon').innerHTML = icons.pin(18);
+  }
   if (set) $('trip-set-icon').innerHTML = icons.home(18);
-  if (pick && !trip.pick) openPick(t);
-  if (!pick && trip.pick) {
-    trip.pick.destroy();
-    trip.pick = null;
-  }
-  if (track) {
-    if (trip.track) trip.track.update?.(t);
-    else openTrack(t);
-  } else if (trip.track) {
-    trip.track.destroy();
-    trip.track = null;
-  }
+  if (!t?.canSet) closePicker();
+  if (!track) return closeTrack();
+  // A new map when the branch's place appears or moves; the door moving only redraws the way.
+  const key = t.from ? `${t.from.lat},${t.from.lng}` : '-';
+  if (trip.track && trip.trackKey !== key) closeTrack();
+  if (trip.track) trip.track.update(t);
+  else openTrack(t, key);
+  return undefined;
 }
 
-async function openPick(t) {
+async function openTrack(t, key) {
   const id = order.id;
-  trip.pick = { destroy() {} }; // taken while the library loads
-  try {
-    const { pickMap } = await import('./delivery-map.js');
-    if (order.id !== id || $('trip-pick').hidden) return;
-    trip.pick = await pickMap($('pick-map'), { center: t.to ?? t.from });
-  } catch {
-    $('trip-pick').hidden = true; // no map (offline, very old phone): the driver calls instead
-    trip.pick = null;
-  }
-}
-
-async function openTrack(t) {
-  const id = order.id;
-  trip.track = { destroy() {}, update() {} };
+  trip.trackKey = key;
+  trip.track = { destroy() {}, update() {} }; // taken while the library loads
+  const holder = trip.track;
   const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ff8a3d';
+  const eta = $('trip-eta');
+  const bar = $('trip-bar');
   try {
     const { tripMap } = await import('./delivery-map.js');
-    if (order.id !== id || $('trip-track').hidden) return;
-    trip.track = await tripMap($('track-map'), t, {
+    if (order.id !== id || trip.track !== holder) return;
+    // No place for the branch yet: the door alone, and no time (nothing to measure from).
+    eta.textContent = 'المندوب في الطريق ليك';
+    bar.parentElement.hidden = !t.from;
+    eta.nextElementSibling.hidden = !t.from; // «تقريبًا»: only with a time
+    const map = await tripMap($('track-map'), t, {
       accent,
       shopIcon: icons.store(18),
       homeIcon: icons.home(18),
       bikeIcon: icons.scooter(22),
       onTick: ({ left, progress }) => {
-        $('trip-eta').textContent = left > 1 ? `هيوصلك كمان ${left} ${left <= 10 ? 'دقايق' : 'دقيقة'}` : 'المندوب قرّب يوصلك';
-        $('trip-bar').style.width = `${(progress * 100).toFixed(1)}%`;
+        eta.textContent = left > 1 ? `هيوصلك كمان ${left} ${left <= 10 ? 'دقايق' : 'دقيقة'}` : 'المندوب قرّب يوصلك';
+        bar.style.width = `${(progress * 100).toFixed(1)}%`;
       },
     });
+    // Closed (or another order) while it loaded: this map is not wanted any more.
+    if (order.id !== id || trip.track !== holder) {
+      map.destroy();
+      return;
+    }
+    trip.track = map;
   } catch {
-    $('trip-track').hidden = true;
+    $('trip-track').hidden = true; // no map (offline, very old phone): the driver card is still there
     trip.track = null;
   }
 }
 
+// The full-screen picker.
+async function openPicker() {
+  const sheet = $('map-sheet');
+  if (!sheet.hidden) return;
+  $('pick-error').hidden = true;
+  sheet.hidden = false;
+  document.body.classList.add('map-open');
+  const t = order.trip;
+  try {
+    const { pickMap } = await import('./delivery-map.js');
+    if (sheet.hidden) return;
+    trip.pick = await pickMap($('pick-map'), { center: t?.to ?? t?.from });
+    if (sheet.hidden) closePicker();
+  } catch {
+    $('pick-error').textContent = 'الخريطة مش عايزة تحمّل. اتأكد من النت وجرّب تاني';
+    $('pick-error').hidden = false;
+  }
+}
+
+function closePicker() {
+  trip.pick?.destroy();
+  trip.pick = null;
+  const sheet = $('map-sheet');
+  if (!sheet) return;
+  sheet.hidden = true;
+  document.body.classList.remove('map-open');
+}
+
 async function saveDoor() {
-  if (trip.busy || !trip.pick?.point) return;
-  const point = trip.pick.point();
+  if (trip.busy || !trip.pick) return;
   const error = $('pick-error');
   error.hidden = true;
   if (trip.pick.zoom() < 14) {
@@ -293,12 +325,15 @@ async function saveDoor() {
     error.hidden = false;
     return;
   }
+  const point = trip.pick.point();
   trip.busy = true;
   $('pick-save').disabled = true;
   try {
     const next = await api(`${branchApi}/orders/${encodeURIComponent(order.id)}/location`, { method: 'POST', body: point });
-    trip.changing = false;
+    closePicker();
     apply(next);
+    const shown = $('trip-track').hidden ? $('trip-set') : $('trip-track');
+    shown.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   } catch (err) {
     error.textContent = err.message;
     error.hidden = false;
@@ -309,6 +344,9 @@ async function saveDoor() {
 }
 
 function wireTrip() {
+  $('pick-open').addEventListener('click', openPicker);
+  $('trip-change').addEventListener('click', openPicker);
+  $('map-close').addEventListener('click', closePicker);
   $('pick-save').addEventListener('click', saveDoor);
   $('pick-locate').addEventListener('click', async () => {
     const ok = await trip.pick?.locate?.();
@@ -317,9 +355,8 @@ function wireTrip() {
       $('pick-error').hidden = false;
     }
   });
-  $('trip-change').addEventListener('click', () => {
-    trip.changing = true;
-    renderTrip();
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('map-sheet').hidden) closePicker();
   });
 }
 
