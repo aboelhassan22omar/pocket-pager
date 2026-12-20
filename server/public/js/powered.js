@@ -2,8 +2,7 @@
 // Dashboards (<body data-powered="inline">) end with it instead, so on a phone it never
 // covers what is being read. Not inside a brand's app: that one carries the brand's name only.
 //
-// A café's pages: "Powered by" + the Aurexis mark + "AUREXIS". Pocket Pager's own pages
-// (<html class="pp">) close with the caps line "POWERED BY AUREXIS".
+// Every page: "Powered by Aurexis" in one piece, then the Aurexis mark after it.
 
 import { isCashierApp } from './util.js';
 
@@ -27,22 +26,18 @@ export function mountPoweredBy(doc) {
   link.rel = 'noopener';
 
   const label = doc.createElement('span');
-  label.textContent = own ? 'Powered by Aurexis' : 'Powered by';
-  link.append(label);
-
-  if (!own) {
-    const logo = doc.createElement('img');
-    logo.src = AUREXIS_MARK;
-    logo.alt = '';
-    logo.width = 17;
-    logo.height = 16;
-    logo.addEventListener('error', () => {
-      logo.hidden = true;
-    });
-    const brand = doc.createElement('strong');
-    brand.textContent = 'AUREXIS';
-    link.append(logo, brand);
-  }
+  label.textContent = 'Powered by';
+  const brand = doc.createElement('strong');
+  brand.textContent = 'Aurexis';
+  const logo = doc.createElement('img');
+  logo.src = AUREXIS_MARK;
+  logo.alt = '';
+  logo.width = 17;
+  logo.height = 16;
+  logo.addEventListener('error', () => {
+    logo.hidden = true;
+  });
+  link.append(label, brand, logo);
 
   footer.append(link);
   doc.body.append(footer);

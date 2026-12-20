@@ -88,6 +88,11 @@ describe('the delivery map, from the owner to the customer', () => {
     assert.equal((await setDoor(o.id, ZAMALEK)).status, 409, 'closed: no more door');
   });
 
+  test('the browser may ask for the customer\'s location (our pages only); camera and microphone stay off', async () => {
+    const res = await fetch(`${server.url}/s/map-a`);
+    assert.equal(res.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=(self)');
+  });
+
   test('a pickup order has no map, and its door can\'t be set', async () => {
     await owner.post('/api/brand/map/branches/map-a/settings', { orderQr: true });
     const o = (await bar.post('/api/bar/map-a/orders', {})).data;

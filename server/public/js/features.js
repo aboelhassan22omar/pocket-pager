@@ -245,7 +245,9 @@ export function openFeatureList(branch, { base, fresh, openDrivers }) {
       .then((m) => { map = m; })
       .catch(() => toast('الخريطة مش عايزة تحمّل. جرّب تاني بعد شوية', 'error'));
     form.querySelector('#place-locate').addEventListener('click', async () => {
-      if (map && !(await map.locate())) toast('مقدرناش نعرف مكانك. حرّك الخريطة بإيدك', 'error');
+      const got = map ? await map.locate() : true;
+      if (got === 'denied') toast('المتصفح مش سامح بالموقع. اسمح بيه من علامة القفل جنب اللينك، أو حرّك الخريطة بإيدك', 'error');
+      else if (got !== true) toast('مقدرناش نعرف مكانك. اتأكد إن الموقع شغال، أو حرّك الخريطة بإيدك', 'error');
     });
   };
 

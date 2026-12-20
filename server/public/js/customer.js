@@ -349,11 +349,12 @@ function wireTrip() {
   $('map-close').addEventListener('click', closePicker);
   $('pick-save').addEventListener('click', saveDoor);
   $('pick-locate').addEventListener('click', async () => {
-    const ok = await trip.pick?.locate?.();
-    if (ok === false) {
-      $('pick-error').textContent = 'مقدرناش نعرف مكانك. حرّك الخريطة بإيدك لحد بيتك';
-      $('pick-error').hidden = false;
-    }
+    const got = await trip.pick?.locate?.();
+    if (got === true || got === undefined) return;
+    $('pick-error').textContent = got === 'denied'
+      ? 'المتصفح مش سامح بالموقع. دوس على علامة القفل جنب اللينك فوق، واسمح بالموقع، وجرّب تاني. أو حرّك الخريطة بإيدك لحد بيتك'
+      : 'مقدرناش نعرف مكانك دلوقتي. اتأكد إن الموقع (GPS) شغال في الموبايل، أو حرّك الخريطة بإيدك لحد بيتك';
+    $('pick-error').hidden = false;
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('map-sheet').hidden) closePicker();

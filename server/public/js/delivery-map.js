@@ -45,15 +45,18 @@ export async function pickMap(container, { center } = {}) {
       return { lat: c.lat, lng: c.lng };
     },
     zoom: () => map.getZoom(),
-    /** The phone's own location (it asks the customer). Resolves false when it can't. */
+    /**
+     * The phone's own location (the browser asks the customer). Resolves true, or why not:
+     * 'denied' (location refused for this site, or off on the device), 'failed' (no fix).
+     */
     locate: () => new Promise((resolve) => {
-      if (!navigator.geolocation) return resolve(false);
+      if (!navigator.geolocation) return resolve('failed');
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           map.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: 17 });
           resolve(true);
         },
-        () => resolve(false),
+        (err) => resolve(err.code === 1 ? 'denied' : 'failed'),
         { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 },
       );
     }),
