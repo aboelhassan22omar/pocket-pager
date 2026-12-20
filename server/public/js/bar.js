@@ -119,7 +119,27 @@ function checkLate() {
   }
 }
 
+// While a finger is on a tile the grid is not drawn again (the tile would be swapped under it
+// and the tap lost); the latest state is drawn as soon as it lifts.
+let gridHeld = false;
+let gridStale = false;
+const HOLD_MAX_MS = 3000;
+
+function holdGrid() {
+  gridHeld = true;
+}
+
+function releaseGrid() {
+  gridHeld = false;
+  if (gridStale) renderGrid();
+}
+
 function renderGrid() {
+  if (gridHeld) {
+    gridStale = true;
+    return;
+  }
+  gridStale = false;
   const list = sorted();
   checkLate();
   $('grid').innerHTML = list.map(tileHtml).join('');
@@ -590,17 +610,30 @@ function bindGrid() {
   const clear = () => {
     if (!press) return;
     clearTimeout(press.timer);
+    clearTimeout(press.cap);
     press.tile.classList.remove('is-pressing');
     press = null;
+    releaseGrid();
+  };
+
+  // The tile under the finger, found by its order: the grid may have been drawn again since
+  // the finger went down (the reply or event of the order tapped just before).
+  const tileAt = (e) => {
+    const el = document.elementFromPoint(e.clientX, e.clientY) ?? e.target;
+    return el?.closest?.('.tile') ?? null;
   };
 
   grid.addEventListener('pointerdown', (e) => {
     const tile = e.target.closest('.tile');
     if (!tile || e.button > 0) return;
+    clear();
     unlockSound();
+    holdGrid();
     tile.classList.add('is-pressing');
+    const { id } = tile.dataset;
     press = {
       tile,
+      id,
       x: e.clientX,
       y: e.clientY,
       long: false,
@@ -608,8 +641,10 @@ function bindGrid() {
         if (!press) return;
         press.long = true;
         navigator.vibrate?.(15);
-        openSheet(tile.dataset.id);
+        openSheet(id);
       }, LONG_PRESS_MS),
+      // A finger that never says it lifted never holds the grid for long.
+      cap: setTimeout(() => clear(), HOLD_MAX_MS),
     };
   });
 
@@ -619,11 +654,16 @@ function bindGrid() {
 
   grid.addEventListener('pointerup', (e) => {
     if (!press) return;
-    const { tile, long } = press;
+    const { id, long } = press;
+    // Asked before the grid is let go: drawing it again may move the tiles.
+    const same = tileAt(e)?.dataset.id === id;
     clear();
-    if (!long && e.target.closest('.tile') === tile) advance(tile.dataset.id);
+    if (!long && same) advance(id);
   });
 
+  // Lifted outside the grid: let go of it.
+  window.addEventListener('pointerup', clear);
+  window.addEventListener('pointercancel', clear);
   grid.addEventListener('pointercancel', clear);
   grid.addEventListener('contextmenu', (e) => e.preventDefault());
 

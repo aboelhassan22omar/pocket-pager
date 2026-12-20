@@ -856,6 +856,29 @@ export class ControlStore {
     }
   }
 
+  /**
+   * Removes one branch from this database for good: its devices, payments, managers, alerts
+   * and the branch row. The trials table stays, so a deleted branch never gives a new trial.
+   */
+  purgeBranch(id) {
+    this.db.exec('BEGIN');
+    try {
+      for (const sql of [
+        'DELETE FROM device_errors WHERE branch_id = ?',
+        'DELETE FROM devices WHERE branch_id = ?',
+        'DELETE FROM payments WHERE branch_id = ?',
+        'DELETE FROM announcement_reads WHERE branch_id = ?',
+        'DELETE FROM owner_alerts WHERE branch_id = ?',
+        'DELETE FROM owners WHERE branch_id = ?',
+        'DELETE FROM branches WHERE id = ?',
+      ]) this.db.prepare(sql).run(id);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
   touch(id, at = Date.now()) {
     this.sql.touch.run(at, id);
   }

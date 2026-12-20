@@ -1,0 +1,557 @@
+/*
+ * «زجاج الليل» (Night Glass): the new look, page by page. A page opts in with
+ * <html data-look="glass">. Night background with two soft orange glows, cards of frosted glass,
+ * the orange gradient for the one main action. Green stays for "ready" only.
+ * Loaded after the page's own stylesheets, so it only re-skins: layout stays theirs.
+ */
+
+[data-look='glass'] {
+  --bg: var(--pp-night);
+  --surface: rgb(255 255 255 / 0.055);
+  --surface-2: rgb(255 255 255 / 0.085);
+  --line: rgb(255 255 255 / 0.09);
+  --line-strong: rgb(255 255 255 / 0.18);
+  --glass-blur: blur(18px) saturate(140%);
+  --r-card: 22px;
+  --r-control: 16px;
+  --tabbar-h: 64px;
+  background: var(--pp-night);
+}
+
+[data-look='glass'] body {
+  min-height: 100dvh;
+  background: transparent;
+}
+
+/* ---------- the background: night + two glows that drift slowly ---------- */
+
+.glass-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(120% 80% at 50% 0%, #10172C 0%, var(--pp-night) 60%);
+}
+
+.glass-bg i {
+  position: absolute;
+  width: 70vmax;
+  height: 70vmax;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.28;
+  animation: glass-drift 26s ease-in-out infinite alternate;
+}
+
+.glass-bg i:first-child {
+  inset: -30vmax auto auto -25vmax;
+  background: radial-gradient(circle, #FF6A13 0%, transparent 62%);
+}
+
+.glass-bg i:last-child {
+  inset: auto -30vmax -35vmax auto;
+  background: radial-gradient(circle, #FFA024 0%, transparent 62%);
+  opacity: 0.16;
+  animation-duration: 34s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes glass-drift {
+  to {
+    transform: translate3d(8vmax, 6vmax, 0) scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-bg i {
+    animation: none;
+  }
+}
+
+/* ---------- glass surfaces ---------- */
+
+[data-look='glass'] :is(.live-tile, .attention li, .activity ol, .brand-section, .branch-card, .creds, .stat-tile, .chart-card) {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+[data-look='glass'] .topbar {
+  border-bottom-color: var(--line);
+  background: rgb(7 10 20 / 0.6);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+[data-look='glass'] .topbar h1 {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+[data-look='glass'] .sheet,
+[data-look='glass'] .form-sheet .sheet-actions {
+  background: rgb(16 22 40 / 0.92);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+[data-look='glass'] .sheet {
+  border: 1px solid var(--line);
+  box-shadow: 0 -20px 60px rgb(0 0 0 / 0.45);
+}
+
+[data-look='glass'] .sheet-backdrop {
+  background: rgb(3 5 12 / 0.6);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+[data-look='glass'] .btn-primary {
+  border-color: transparent;
+  background: var(--pp-gradient);
+  box-shadow: 0 8px 24px rgb(255 90 20 / 0.28);
+  color: var(--pp-ink);
+  font-weight: 700;
+}
+
+[data-look='glass'] .btn:active {
+  transform: scale(0.97);
+}
+
+[data-look='glass'] .btn.is-danger {
+  color: var(--danger);
+}
+
+[data-look='glass'] .form-control {
+  border-color: var(--line-strong);
+  background: rgb(255 255 255 / 0.06);
+}
+
+/* ---------- /super: tabs ---------- */
+
+.super-tabs {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--line);
+  background: rgb(7 10 20 / 0.72);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.super-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.super-tabs button[aria-current='page'] {
+  color: var(--text);
+}
+
+.super-tabs button[aria-current='page']::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pp-gradient);
+}
+
+.super-tabs .badge {
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+}
+
+[data-look='glass'] body:has(.super-tabs) {
+  padding-bottom: calc(var(--tabbar-h) + 84px + env(safe-area-inset-bottom));
+}
+
+[data-look='glass'] body:has(.super-tabs) .toast {
+  bottom: calc(var(--tabbar-h) + 84px + env(safe-area-inset-bottom));
+}
+
+/* The one main action: a new client. Above the tab bar, in reach of the thumb. */
+.new-client-fab {
+  position: fixed;
+  inset-inline: 16px;
+  bottom: calc(var(--tabbar-h) + 12px + env(safe-area-inset-bottom));
+  z-index: 31;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 56px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pp-gradient);
+  box-shadow: var(--pp-shadow-orange);
+  color: var(--pp-ink);
+  font: inherit;
+  font-size: var(--fs-md, 1rem);
+  font-weight: 700;
+  transition: transform 160ms var(--ease);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.new-client-fab span {
+  font-size: 1.5em;
+  line-height: 1;
+}
+
+.new-client-fab:active {
+  transform: scale(0.97);
+}
+
+@media (min-width: 768px) {
+  .super-tabs {
+    position: sticky;
+    top: calc(64px + env(safe-area-inset-top));
+    inset: auto;
+    width: min(100% - 2 * var(--gutter), 420px);
+    height: 48px;
+    margin: 16px auto 0;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+  }
+
+  .super-tabs button {
+    border-radius: 999px;
+  }
+
+  .super-tabs button[aria-current='page'] {
+    background: var(--surface-2);
+  }
+
+  .new-client-fab {
+    inset-inline: auto 24px;
+    bottom: 24px;
+    padding: 0 26px;
+  }
+
+  [data-look='glass'] body:has(.super-tabs) {
+    padding-bottom: 96px;
+  }
+
+  [data-look='glass'] body:has(.super-tabs) .toast {
+    bottom: 96px;
+  }
+}
+
+/* ---------- /super: panes ---------- */
+
+[data-pane='home'] {
+  display: grid;
+  gap: 28px;
+}
+
+[data-pane][hidden] {
+  display: none !important;
+}
+
+.brand-search {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.brand-search input {
+  height: 50px;
+  border-radius: 999px;
+  padding-inline: 20px;
+}
+
+[data-look='glass'] #brands {
+  gap: 12px;
+}
+
+/* A brand: one glass card. Closed, it shows the name, branches, owner and today's orders. */
+[data-look='glass'] .brand-section {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--r-card);
+}
+
+.brand-section > summary {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto 18px;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.brand-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--pp-gradient);
+  color: var(--pp-ink);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.brand-title {
+  display: grid;
+  min-width: 0;
+}
+
+.brand-title strong {
+  overflow: hidden;
+  font-size: var(--fs-md, 1rem);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brand-title .small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brand-now {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.brand-now .num {
+  font-weight: 700;
+}
+
+.brand-now .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pp-steel);
+}
+
+.brand-now .dot[data-online='true'] {
+  background: var(--ready);
+  box-shadow: 0 0 0 4px rgb(34 211 154 / 0.18);
+}
+
+.brand-now .pill {
+  display: none;
+}
+
+.chev {
+  width: 10px;
+  height: 10px;
+  border-bottom: 2px solid var(--muted);
+  border-left: 2px solid var(--muted);
+  transform: rotate(-45deg) translateY(-3px);
+  transition: transform 200ms var(--ease);
+}
+
+.brand-section[open] .chev {
+  transform: rotate(135deg) translateY(-3px);
+}
+
+.brand-body {
+  display: grid;
+  gap: 14px;
+  padding: 4px 14px 16px;
+  border-top: 1px solid var(--line);
+  animation: glass-open 220ms var(--ease);
+}
+
+@keyframes glass-open {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+[data-look='glass'] .brand-body .creds {
+  margin-top: 10px;
+  border-radius: var(--r-control);
+  background: rgb(255 255 255 / 0.035);
+}
+
+[data-look='glass'] .brand-body .branch-card {
+  border-radius: var(--r-control);
+  background: rgb(255 255 255 / 0.04);
+}
+
+.brand-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.brand-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (min-width: 560px) {
+  .brand-now .pill {
+    display: inline-flex;
+  }
+}
+
+/* ---------- /super: home ---------- */
+
+[data-look='glass'] .live-tile {
+  border-radius: var(--r-card);
+}
+
+[data-look='glass'] .live-tile:first-child {
+  border-color: rgb(255 106 19 / 0.4);
+  background: linear-gradient(160deg, rgb(255 106 19 / 0.16), rgb(255 255 255 / 0.04));
+}
+
+[data-look='glass'] .live-num {
+  font-weight: 700;
+}
+
+[data-look='glass'] .live-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+[data-look='glass'] .live-grid > :first-child {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 768px) {
+  [data-look='glass'] .live-grid {
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  }
+
+  [data-look='glass'] .live-grid > :first-child {
+    grid-column: auto;
+  }
+}
+
+[data-look='glass'] .attention li {
+  border-radius: var(--r-control);
+}
+
+/* The trash: restore and delete-for-good side by side. */
+.trash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* The welcome message for a new client: easy to read before copying. */
+[data-look='glass'] .invite-text {
+  max-height: 46dvh;
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: rgb(0 0 0 / 0.25);
+  font: inherit;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.sheet-actions.is-stacked {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+}
+
+.sheet-actions.is-stacked > :first-child {
+  grid-column: 1 / -1;
+}
+
+.btn-whatsapp {
+  border-color: rgb(37 211 102 / 0.4);
+  color: #4BE38A;
+}
+
+/* ---------- /super: the owner's sign-in lines, one per row on a phone ---------- */
+
+[data-look='glass'] .creds {
+  display: grid;
+  gap: 12px;
+}
+
+[data-look='glass'] .creds-list {
+  display: grid;
+  gap: 10px;
+}
+
+[data-look='glass'] .creds-list > div {
+  min-width: 0;
+}
+
+[data-look='glass'] .creds-list dd {
+  align-items: center;
+  min-width: 0;
+  word-break: normal;
+}
+
+[data-look='glass'] .creds-list dd > :is(a, span):first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-look='glass'] :is(.link-btn, .creds > .btn) {
+  flex: none;
+  white-space: nowrap;
+}
+
+[data-look='glass'] .creds > .btn {
+  justify-self: start;
+}
+
+[data-look='glass'] .accounts li {
+  gap: 10px;
+}
+
+[data-look='glass'] .accounts li > span {
+  min-width: 0;
+}
+
+/* The new-client form: the optional fields folded. */
+.more-fields {
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-control);
+}
+
+.more-fields > summary {
+  padding: 12px 14px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.more-fields > .stack {
+  padding: 0 14px 14px;
+}
