@@ -25,6 +25,33 @@
   background: transparent;
 }
 
+/*
+ * Light mode (<html data-lite>, set by util.js): the cashier apps and weak PCs. Same colours and
+ * layout, no live blur and nothing that moves forever: blur behind every card and two huge
+ * blurred glows that never stop were most of what a cashier PC spent its time drawing.
+ */
+[data-look='glass'][data-lite] {
+  --glass-blur: none;
+  --glass-fill: color-mix(in srgb, var(--surface) 88%, var(--glass-night));
+  --glass-fill-2: color-mix(in srgb, var(--surface-2) 90%, var(--glass-night));
+}
+
+[data-look='glass'][data-lite] *,
+[data-look='glass'][data-lite] *::before,
+[data-look='glass'][data-lite] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+[data-look='glass'][data-lite] .glass-bg i {
+  filter: none;
+  animation: none;
+}
+
+[data-look='glass'][data-lite] .tile[data-status='ready'] {
+  animation: none;
+}
+
 /* ---------- the background: night + two glows that drift slowly ---------- */
 
 .glass-bg {

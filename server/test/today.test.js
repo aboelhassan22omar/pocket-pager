@@ -93,3 +93,21 @@ describe('owner «محتاج منك»', () => {
     assert.match(two, /<strong>المعادي:<\/strong>/);
   });
 });
+
+// Light mode: no live blur and nothing that animates forever, where drawing it costs too much.
+describe('light mode', async () => {
+  const { wantsLite } = await import('../public/js/util.js');
+  const doc = (cookie = '') => ({ cookie });
+  const nav = (over = {}) => ({ userAgent: 'Mozilla/5.0 (Windows NT 10.0)', platform: 'Win32', maxTouchPoints: 0, hardwareConcurrency: 8, deviceMemory: 8, ...over });
+
+  test('on in the cashier apps, whatever the PC', () => assert.equal(wantsLite(doc('sp_app=x'), nav()), true));
+  test('on for a weak PC in a browser', () => {
+    assert.equal(wantsLite(doc(), nav({ hardwareConcurrency: 4 })), true);
+    assert.equal(wantsLite(doc(), nav({ deviceMemory: 2 })), true);
+  });
+  test('off for a strong PC in a browser', () => assert.equal(wantsLite(doc(), nav()), false));
+  test('never on an iPhone or iPad, even if Safari reports few cores', () => {
+    assert.equal(wantsLite(doc(), nav({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', hardwareConcurrency: 2 })), false);
+    assert.equal(wantsLite(doc(), nav({ platform: 'MacIntel', maxTouchPoints: 5, hardwareConcurrency: 4 })), false);
+  });
+});

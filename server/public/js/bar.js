@@ -468,19 +468,27 @@ const NEXT_STATUS = { preparing: 'ready', ready: 'picked' };
 
 async function act(id, path, body) {
   // Every change says what this screen saw, so a second screen can't move the order twice.
-  const seen = orders.get(id)?.status;
+  const before = orders.get(id);
+  const seen = before?.status;
+  // The tile moves at the tap, not a round trip later; the server's answer confirms it, and a
+  // refusal puts the tile back as it was. Dispatch waits: it needs the driver picked first.
+  const instant = path === 'advance' ? NEXT_STATUS[seen] : path === 'status' ? body?.status : null;
+  if (before && instant && !isDelivery(before)) upsert({ ...before, status: instant });
   try {
     const updated = await api(`${base}/orders/${encodeURIComponent(id)}/${path}`, { method: 'POST', body: { ...(body ?? {}), ...(seen ? { from: seen } : {}) } });
     upsert(updated);
     return updated;
   } catch (err) {
+    // Back to what it was; the cases below then show what the server says or queue the tap.
+    if (before && instant && !isDelivery(before) && !isOffline(err)) upsert(before);
     if (err.status === 409 && err.data?.order) {
       upsert(err.data.order);
       toast(err.message);
       return null;
     }
-    // Status changes wait for the connection; the screen moves on right away.
-    const o = orders.get(id);
+    // Status changes wait for the connection; the screen moves on right away. From the order as
+    // it was before the tap: the tile has already moved, so its status is one step ahead.
+    const o = before;
     if (isOffline(err) && o && path === 'dispatch') {
       enqueue({ kind: 'dispatch', id, from: seen, driverId: body.driverId, ...(body.product ? { product: true } : {}) });
       const d = drivers.find((x) => x.id === body.driverId);

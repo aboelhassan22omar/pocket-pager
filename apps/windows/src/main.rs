@@ -153,7 +153,7 @@ fn install_and_relaunch(config: &Config, dir: &Path) -> bool {
     if std::fs::create_dir_all(dir).is_err() || std::fs::copy(&current, &target).is_err() {
         return false;
     }
-    make_shortcuts(config, dir, &target);
+    // The shortcuts are made by the installed copy, in the background (its icon isn't there yet).
     Command::new(&target).current_dir(dir).spawn().is_ok()
 }
 
@@ -301,13 +301,13 @@ fn main() {
         unsafe { CreateMutexW(std::ptr::null(), 0, mutex_name.as_ptr()) };
     }
     let data_dir = dir.clone().unwrap_or_else(std::env::temp_dir).join("data");
+    // First start of a new build (after an update): its icon and shortcuts. PowerShell and the
+    // icon download take seconds on a slow PC, so they run after the window is up (below).
+    let mut refresh_shortcuts = false;
     if let Some(dir) = &dir {
-        // First start of a new build (after an update): its icon and shortcuts.
         let exe = installed_exe(&config, dir);
         let _ = std::fs::remove_file(exe.with_extension("exe.old"));
-        if !dir.join(config.icon_name()).exists() {
-            make_shortcuts(&config, dir, &exe);
-        }
+        refresh_shortcuts = !dir.join(config.icon_name()).exists();
     }
 
     // A cashier screen stays on; the owner's app sleeps like any app.
@@ -340,7 +340,18 @@ fn main() {
         Err(_) => return,
     };
     if let Some(dir) = &dir {
-        set_window_icon(window.hwnd(), &dir.join(config.icon_name()));
+        let ico = dir.join(config.icon_name());
+        if refresh_shortcuts {
+            let hwnd = window.hwnd();
+            let (dir, exe) = (dir.clone(), installed_exe(&config, dir));
+            let shortcut_config = Config { name: config.name.clone(), server: config.server.clone(), brand: config.brand.clone(), key: String::new(), role: config.role.clone(), build: config.build.clone() };
+            std::thread::spawn(move || {
+                make_shortcuts(&shortcut_config, &dir, &exe);
+                set_window_icon(hwnd, &ico);
+            });
+        } else {
+            set_window_icon(window.hwnd(), &ico);
+        }
     }
 
     let server = config.server.clone();
