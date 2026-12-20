@@ -37,13 +37,14 @@ export const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
 const CSP = [
   "default-src 'self'",
-  "img-src 'self' data: blob: https://aurexis.cc",
+  // tiles.openfreemap.org: the delivery map's free tiles (OpenStreetMap data, no key).
+  "img-src 'self' data: blob: https://aurexis.cc https://tiles.openfreemap.org",
   "style-src 'self'",
   "font-src 'self'",
   // 'self': the customer's alarm stream (src/alarm.js).
   "media-src 'self'",
   "script-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self' https://tiles.openfreemap.org",
   "worker-src 'self'",
   // 'self': the demo page (/demo) shows the customer, cashier and owner pages in frames.
   "frame-ancestors 'self'",

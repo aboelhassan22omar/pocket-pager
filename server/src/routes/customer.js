@@ -1,5 +1,6 @@
 import { ALARM_SID_RE } from '../alarm.js';
 import { HttpError } from '../errors.js';
+import { parsePoint } from '../trip.js';
 import { ringView } from '../ring.js';
 import { channels } from '../bus.js';
 import {
@@ -240,6 +241,14 @@ export default async function customerRoutes(app, { config, control, tenants, bu
         bus.off(channel, listener);
         screens.removeCustomer(branchId);
       });
+    });
+
+    // The delivery map: the customer's door, set on their order page until the order leaves.
+    b.post('/orders/:id/location', async (req) => {
+      const { order, shop } = loadOrder(req, req.params.id);
+      const point = req.body?.clear === true ? null : parsePoint(req.body);
+      const updated = service.setDestination(req.ctx, shop, order, point);
+      return service.customerView(req.ctx, updated, shop);
     });
 
     // Sent (via sendBeacon) when a customer taps "rate us on Google" after pickup.

@@ -62,6 +62,27 @@
       </div>
     </article>
 
+    <!-- The delivery map (js/delivery-map.js): the door on the map, then the way and the driver. -->
+    <section class="trip-card" id="trip-pick" hidden>
+      <h2>فين هنوصّلك؟</h2>
+      <p class="hint">حرّك الخريطة لحد ما الدبوس يبقى على باب البيت. المندوب هيوصل على المكان ده.</p>
+      <div class="map-box map-pick"><div class="map" id="pick-map"></div><span class="map-pin" aria-hidden="true"></span></div>
+      <p class="form-error" id="pick-error" role="alert" hidden></p>
+      <button class="btn btn-block" type="button" id="pick-locate">استخدم مكاني دلوقتي</button>
+      <button class="btn btn-primary btn-block" type="button" id="pick-save">تمام، ده مكاني</button>
+    </section>
+    <section class="trip-card trip-set" id="trip-set" hidden>
+      <span id="trip-set-icon" aria-hidden="true"></span>
+      <span>هنوصّلك على المكان اللي حددته</span>
+      <button class="link-btn" type="button" id="trip-change">غيّر</button>
+    </section>
+    <section class="trip-card" id="trip-track" hidden>
+      <div class="map-box"><div class="map" id="track-map"></div>
+        <div class="trip-eta"><strong id="trip-eta"></strong><small>تقريبًا، على حسب الطريق</small></div>
+      </div>
+      <div class="trip-bar" aria-hidden="true"><span id="trip-bar"></span></div>
+    </section>
+
     <div class="card-promo" id="card-promo" hidden></div>
 
     <button id="enable" class="btn btn-primary btn-block enable" type="button"><span class="enable-icon" id="enable-icon" aria-hidden="true"></span><span id="enable-label" data-t="enable">فعّل التنبيه</span></button>

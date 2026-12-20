@@ -9,6 +9,7 @@ import {
 } from '../public/js/color.js';
 import { reviewHtml } from '../public/js/review.js';
 import { parseQrSvg } from '../public/js/qr-build.js';
+import { arc, tripProgress } from '../public/js/delivery-map.js';
 import QRCode from 'qrcode';
 import { mountPoweredBy, AUREXIS_URL, AUREXIS_MARK } from '../public/js/powered.js';
 import { shareMeta } from '../src/views.js';
@@ -785,5 +786,25 @@ describe('the QR that builds itself on the customer screen', () => {
 
   test('anything else is not taken for a QR', () => {
     assert.equal(parseQrSvg('<svg xmlns="http://www.w3.org/2000/svg"></svg>'), null);
+  });
+});
+
+describe('the delivery map', () => {
+  const from = { lat: 30.0609, lng: 31.2192 };
+  const to = { lat: 30.0507, lng: 31.2003 };
+
+  test('the way starts at the branch and ends at the door', () => {
+    const path = arc(from, to);
+    assert.deepEqual(path[0], [from.lng, from.lat]);
+    assert.deepEqual(path.at(-1).map((v) => +v.toFixed(9)), [to.lng, to.lat]);
+    assert.equal(path.length, 65);
+  });
+
+  test('the driver moves by the clock and waits just short of the door', () => {
+    const trip = { leftAt: 1_000_000, minutes: 10 };
+    assert.deepEqual(tripProgress(trip, trip.leftAt), { left: 10, progress: 0 });
+    assert.deepEqual(tripProgress(trip, trip.leftAt + 5 * 60_000), { left: 5, progress: 0.5 });
+    assert.deepEqual(tripProgress(trip, trip.leftAt + 30 * 60_000), { left: 0, progress: 0.97 });
+    assert.deepEqual(tripProgress(trip, trip.leftAt - 5000), { left: 10, progress: 0 }, 'a clock a little behind');
   });
 });

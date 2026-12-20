@@ -4,6 +4,7 @@ import { loyaltyEnabled, loyaltyView } from './loyalty.js';
 import { etaStats, queueFor } from './queue.js';
 import { rollupBranch } from './rollups.js';
 import { OPEN_STATUSES } from './store.js';
+import { distanceKm, MAX_TRIP_KM } from './trip.js';
 import { branchTz } from './util.js';
 import { barOrder, barShop, publicOrder, qrInfo } from './views.js';
 
@@ -207,6 +208,24 @@ export function createService({ control, tenants, bus, notifier, screens, config
     return results;
   }
 
+  /**
+   * The delivery map: the customer puts their door on the map (until the order leaves). The
+   * cashier screen gets it too (the driver opens it in their maps).
+   */
+  function setDestination(ctx, shop, order, point) {
+    if ((order.order_type ?? 'pickup') !== 'delivery') throw new HttpError(409, 'ده مش طلب توصيل');
+    if (!['preparing', 'ready'].includes(order.status)) throw new HttpError(409, 'الطلب خرج خلاص، كلّم المندوب لو المكان اتغيّر');
+    if (point && shop.lat != null && distanceKm({ lat: shop.lat, lng: shop.lng }, point) > MAX_TRIP_KM) {
+      throw new HttpError(400, 'المكان ده بعيد أوي عن الفرع. حرّك الخريطة لمكانك', { field: 'location' });
+    }
+    const updated = ctx.store.setDestination(order, point);
+    // Pages only: no push or notification for a moved pin.
+    const ch = channels(ctx.branch.id);
+    bus.emit(ch.order(order.id), 'order', customerView(ctx, updated, shop));
+    bus.emit(ch.bar, 'order', { action: 'updated', order: barOrder(updated, shop, config), counter: ctx.store.counter() });
+    return updated;
+  }
+
   /** The POS called but no order number was found: the field names go on the settings page. */
   function posUnread(ctx, keys) {
     posEvent(ctx, { unread: true, keys });
@@ -305,7 +324,7 @@ export function createService({ control, tenants, bus, notifier, screens, config
   }
 
   return {
-    claim, createOrder, createDelivery, dispatch, manualReceipt, cancelManualReceipt, adjustCounter, posOrders, posUnread, setStatus, advance, renotify, redeem, publishNonce, publishShop, rotateDue, runJobs, runRollups, customerView,
+    claim, createOrder, createDelivery, dispatch, manualReceipt, cancelManualReceipt, adjustCounter, posOrders, posUnread, setDestination, setStatus, advance, renotify, redeem, publishNonce, publishShop, rotateDue, runJobs, runRollups, customerView,
     close: () => {
       for (const id of [...repeats.keys()]) clearRepeats(id);
     },

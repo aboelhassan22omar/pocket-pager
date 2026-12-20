@@ -5,6 +5,7 @@ import { localMobile } from './contact.js';
 import { loyaltyEnabled } from './loyalty.js';
 import { featureFlags } from './plans.js';
 import { printerConfig } from './printer.js';
+import { tripView } from './trip.js';
 
 /** Google review link of this branch: its own link (branch settings) first, else the place id. */
 export function reviewUrl(shop) {
@@ -97,6 +98,8 @@ export const publicOrder = (order, shop) => ({
   driver: order.status === 'out_for_delivery' && order.driver_name
     ? { name: order.driver_name, phone: localMobile(order.driver_phone), tel: order.driver_phone ? `+${order.driver_phone}` : null }
     : null,
+  // The delivery map: the branch, the customer's door, and the expected time on the road.
+  trip: tripView(order, shop),
 });
 
 /**
@@ -106,7 +109,12 @@ export const publicOrder = (order, shop) => ({
 export const barOrder = (order, shop, config) => ({
   ...publicOrder(order, shop),
   ...(order.order_type === 'delivery' && order.customer_phone
-    ? { customer: { phone: localMobile(order.customer_phone), wa: order.customer_phone }, link: orderUrl(config, shop.id, order.id) }
+    ? {
+      customer: { phone: localMobile(order.customer_phone), wa: order.customer_phone },
+      link: orderUrl(config, shop.id, order.id),
+      // The door the customer put on the map, for the driver's own maps app (a plain link, free).
+      mapUrl: order.dest_lat != null ? `https://www.google.com/maps/search/?api=1&query=${order.dest_lat},${order.dest_lng}` : null,
+    }
     : {}),
 });
 

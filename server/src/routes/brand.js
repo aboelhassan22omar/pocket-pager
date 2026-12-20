@@ -23,6 +23,7 @@ import { MAX_BRANCHES, MONTH_OPTIONS, quote } from '../../public/js/pricing.js';
 import { provisionBranch } from '../provision.js';
 import { randomId } from '../util.js';
 import { ownerPrinterFields } from '../printer.js';
+import { parsePoint } from '../trip.js';
 import { unseal } from '../vault.js';
 import {
   accountPhone, checkNewPassword, cleanPersonName, cleanSlug, newPin, phoneTaken,
@@ -77,6 +78,12 @@ export function ownerExtraFields(body) {
   if ('orderShare' in body) fields.order_share = body.orderShare === false ? 0 : 1;
   if ('manualNumbers' in body) fields.manual_numbers = body.manualNumbers === true ? 1 : 0;
   if ('messageBox' in body) fields.message_box = body.messageBox === true ? 1 : 0;
+  // The branch's place on the delivery map (null clears it).
+  if ('location' in body) {
+    const point = body.location == null ? null : parsePoint(body.location);
+    fields.lat = point?.lat ?? null;
+    fields.lng = point?.lng ?? null;
+  }
   // Delivery by the branch's own drivers, and how long an order on its way stays open.
   if ('delivery' in body) fields.delivery = body.delivery === true ? 1 : 0;
   // Paused: customers can't take a number and the cashier can't start an order until it opens.

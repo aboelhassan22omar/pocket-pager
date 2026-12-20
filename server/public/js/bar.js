@@ -577,6 +577,10 @@ function openSheet(id) {
     } else if (a === 'whatsapp') {
       b.innerHTML = `${icons.chat()}<span>ابعت اللينك على واتساب تاني</span>`;
       b.hidden = !isDelivery(o) || !o.customer;
+    } else if (a === 'map') {
+      // The door the customer put on their map: opens in the phone's or PC's own maps.
+      b.innerHTML = `${icons.pin()}<span>مكان العميل على الخريطة</span>`;
+      b.hidden = !isDelivery(o) || !o.mapUrl;
     } else if (a === 'picked') {
       b.innerHTML = isDelivery(o) ? `${icons.check()}<span>وصل</span>` : `${icons.bag()}<span>اتسلّم</span>`;
     } else if (a === 'cancelled') {
@@ -610,6 +614,11 @@ async function onSheetAction(button) {
   if (a === 'whatsapp') {
     const o = orders.get(id);
     if (o?.customer) window.open(waUrl(o), '_blank', 'noopener');
+    return undefined;
+  }
+  if (a === 'map') {
+    const o = orders.get(id);
+    if (o?.mapUrl) window.open(o.mapUrl, '_blank', 'noopener');
     return undefined;
   }
   if (a === 'renotify') {

@@ -2,7 +2,8 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  { ignores: ['node_modules/**', 'data/**', 'coverage/**'] },
+  // public/vendor: libraries as their authors ship them (the delivery map's MapLibre).
+  { ignores: ['node_modules/**', 'data/**', 'coverage/**', 'public/vendor/**'] },
   js.configs.recommended,
   {
     rules: {
