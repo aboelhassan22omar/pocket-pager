@@ -225,7 +225,7 @@ struct BranchDetail: View {
                         LinkRow(title: "شاشة الكاشير", text: "على جهاز الكاشير، منها بيدوس «جاهز».", url: urls.bar) { sheet = $0 }
                         LinkRow(title: "شاشة الكود", text: "قدّام العميل، فيها الكود اللي بيمسحه.", url: urls.qr) { sheet = $0 }
                     }
-                    Text("عشان تغيّر الخصائص أو الرسايل أو الكاشيرية افتح «الإدارة» تحت.")
+                    Text("عشان تغيّر المميزات أو الرسايل أو الكاشيرز افتح «الإدارة» تحت.")
                         .font(.footnote).foregroundStyle(Theme.muted)
                 }
                 .padding(16)

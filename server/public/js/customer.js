@@ -272,10 +272,31 @@ async function loadLoyalty() {
   try {
     const card = await api(`${branchApi}/loyalty`, { headers: deviceHeaders() });
     loyalty = card.enabled ? card : null;
+    walletReady = Boolean(card.wallet);
   } catch {
     loyalty = null;
   }
   renderLoyalty();
+  offerWallet();
+}
+
+// Apple Wallet: on an iPhone, once the card has its first point, the card file opens by itself
+// (once per branch) and iOS shows its own «Add» sheet over the page. No button: after that the
+// card updates itself in Wallet with every point.
+let walletReady = false;
+const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const walletKey = () => `pp:wallet:${branchApi}`;
+
+function offerWallet() {
+  if (!walletReady || !isIos || !loyalty || (loyalty.stamps < 1 && loyalty.rewards < 1)) return;
+  try {
+    if (localStorage.getItem(walletKey())) return;
+    localStorage.setItem(walletKey(), String(Date.now()));
+  } catch {
+    return; // no storage: it would open on every visit
+  }
+  // A moment for the new point to show on the page first.
+  setTimeout(() => location.assign(`${branchApi}/wallet.pkpass`), 1500);
 }
 
 // After pickup, every customer gets the Google button (no review gating; see review.js).
@@ -485,6 +506,7 @@ function connect() {
   events.addEventListener('loyalty', (e) => {
     loyalty = JSON.parse(e.data);
     renderLoyalty();
+    offerWallet();
   });
   events.addEventListener('renotify', (e) => {
     const next = JSON.parse(e.data);

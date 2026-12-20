@@ -9,6 +9,8 @@ import { createBus, createScreens } from './bus.js';
 import { HttpError } from './errors.js';
 import { createAlarms } from './alarm.js';
 import { createNotifier } from './notify/index.js';
+import walletRoutes from './routes/wallet.js';
+import { createWallet } from './wallet/index.js';
 import { PUBLIC_DIR } from './paths.js';
 import { ensureSecrets } from './secrets.js';
 import { createService } from './service.js';
@@ -64,11 +66,12 @@ export async function buildApp(config) {
   const bus = createBus();
   const screens = createScreens();
   const notifier = createNotifier({ tenants, config, log: app.log });
-  const service = createService({ control, tenants, bus, notifier, screens, config, log: app.log });
+  const wallet = createWallet({ config, control, tenants, log: app.log });
+  const service = createService({ control, tenants, bus, notifier, screens, config, log: app.log, wallet });
   const packages = createPackages({ config });
   const alarms = createAlarms({ config, control, bus, log: app.log });
   const ownerAlerts = createOwnerAlerts({ control, tenants, screens, config, notifier, bus, log: app.log });
-  const ctx = { config, control, tenants, bus, screens, notifier, service, packages, alarms, ownerAlerts };
+  const ctx = { config, control, tenants, bus, screens, notifier, service, packages, alarms, ownerAlerts, wallet };
 
   app.addContentTypeParser(LOGO_TYPES, { parseAs: 'buffer', bodyLimit: LOGO_MAX_BYTES }, (_req, body, done) => {
     done(null, body);
@@ -135,6 +138,7 @@ export async function buildApp(config) {
   await app.register(appRoutes, ctx);
   await app.register(demoRoutes, ctx);
   await app.register(posRoutes, ctx);
+  await app.register(walletRoutes, ctx);
   await app.register(pageRoutes, ctx);
 
   const rotation = setInterval(() => service.rotateDue(), 1000);
@@ -179,6 +183,7 @@ export async function buildApp(config) {
     clearInterval(summaries);
     stopBackups();
     notifier.close();
+    wallet?.close();
     alarms.stop();
     service.close();
     tenants.closeAll();

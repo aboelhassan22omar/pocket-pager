@@ -219,7 +219,7 @@ public class HomeActivity extends Activity {
             col.addView(linkButton("ابعت لينك شاشة الكاشير", urls.optString("bar")), Ui.full(this, 8));
             col.addView(linkButton("ابعت لينك شاشة الكود", urls.optString("qr")), Ui.full(this, 8));
         }
-        col.addView(Ui.text(this, "عشان تغيّر الخصائص أو الرسايل أو الكاشيرية افتح «الإدارة» تحت.", 13, Ui.MUTED, false), Ui.full(this, 16));
+        col.addView(Ui.text(this, "عشان تغيّر المميزات أو الرسايل أو الكاشيرز افتح «الإدارة» تحت.", 13, Ui.MUTED, false), Ui.full(this, 16));
     }
 
     private void alertList(LinearLayout col) {

@@ -256,6 +256,25 @@ export const CONTROL_MIGRATIONS = [
   );
   CREATE INDEX push_devices_brand ON push_devices (brand_id);
   `,
+  // Apple Wallet: one loyalty card per (branch, device), and the iPhones that hold it.
+  `
+  CREATE TABLE wallet_passes (
+    serial TEXT PRIMARY KEY,
+    branch_id TEXT NOT NULL,
+    device_hash TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE (branch_id, device_hash)
+  );
+  CREATE TABLE wallet_registrations (
+    device_id TEXT NOT NULL,
+    serial TEXT NOT NULL,
+    push_token TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (device_id, serial)
+  );
+  CREATE INDEX wallet_registrations_serial ON wallet_registrations (serial);
+  `,
 ];
 
 export const branchDbPath = (brandId, branchId) => `tenants/${brandId}/${branchId}/pager.db`;
@@ -860,10 +879,62 @@ export class ControlStore {
    * Removes one branch from this database for good: its devices, payments, managers, alerts
    * and the branch row. The trials table stays, so a deleted branch never gives a new trial.
    */
+  // ---- Apple Wallet ----
+
+  walletPass(branchId, deviceHash) {
+    return this.db.prepare('SELECT * FROM wallet_passes WHERE branch_id = ? AND device_hash = ?').get(branchId, deviceHash);
+  }
+
+  walletPassBySerial(serial) {
+    return this.db.prepare('SELECT * FROM wallet_passes WHERE serial = ?').get(serial);
+  }
+
+  /** The card of this device at this branch, made on first ask. */
+  ensureWalletPass(branchId, deviceHash, newSerial, at = Date.now()) {
+    this.db.prepare('INSERT OR IGNORE INTO wallet_passes (serial, branch_id, device_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+      .run(newSerial, branchId, deviceHash, at, at);
+    return this.walletPass(branchId, deviceHash);
+  }
+
+  /** Its points changed: the card's serial when there is one (to push to), else null. */
+  touchWalletPass(branchId, deviceHash, at = Date.now()) {
+    const row = this.db.prepare('UPDATE wallet_passes SET updated_at = ? WHERE branch_id = ? AND device_hash = ? RETURNING serial')
+      .get(at, branchId, deviceHash);
+    return row?.serial ?? null;
+  }
+
+  /** True when this iPhone had not registered the card before. */
+  registerWalletDevice(deviceId, serial, pushToken, at = Date.now()) {
+    const known = this.db.prepare('SELECT 1 FROM wallet_registrations WHERE device_id = ? AND serial = ?').get(deviceId, serial);
+    this.db.prepare(`INSERT INTO wallet_registrations (device_id, serial, push_token, created_at) VALUES (?, ?, ?, ?)
+                     ON CONFLICT (device_id, serial) DO UPDATE SET push_token = excluded.push_token`).run(deviceId, serial, pushToken, at);
+    return !known;
+  }
+
+  unregisterWalletDevice(deviceId, serial) {
+    this.db.prepare('DELETE FROM wallet_registrations WHERE device_id = ? AND serial = ?').run(deviceId, serial);
+  }
+
+  /** The cards on this iPhone changed after `since` (ms), for Wallet's "what changed?". */
+  walletSerialsOfDevice(deviceId, since = 0) {
+    return this.db.prepare(`SELECT p.serial, p.updated_at FROM wallet_registrations r JOIN wallet_passes p ON p.serial = r.serial
+                            WHERE r.device_id = ? AND p.updated_at > ? ORDER BY p.updated_at`).all(deviceId, since);
+  }
+
+  walletTokensOfSerial(serial) {
+    return this.db.prepare('SELECT DISTINCT push_token FROM wallet_registrations WHERE serial = ?').all(serial).map((r) => r.push_token);
+  }
+
+  dropWalletToken(pushToken) {
+    this.db.prepare('DELETE FROM wallet_registrations WHERE push_token = ?').run(pushToken);
+  }
+
   purgeBranch(id) {
     this.db.exec('BEGIN');
     try {
       for (const sql of [
+        'DELETE FROM wallet_registrations WHERE serial IN (SELECT serial FROM wallet_passes WHERE branch_id = ?)',
+        'DELETE FROM wallet_passes WHERE branch_id = ?',
         'DELETE FROM device_errors WHERE branch_id = ?',
         'DELETE FROM devices WHERE branch_id = ?',
         'DELETE FROM payments WHERE branch_id = ?',

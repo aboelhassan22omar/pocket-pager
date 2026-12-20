@@ -116,6 +116,15 @@ export function loadConfig(env = process.env) {
       keyId: str(env.APNS_KEY_ID, ''),
       keyPath: str(env.APNS_KEY_PATH, ''),
       env: env.APNS_ENV === 'sandbox' ? 'sandbox' : 'production',
+      // Apple Wallet loyalty card: the Pass Type ID, its certificate and key (PEM), Apple's
+      // WWDR G4 intermediate (PEM). Any one missing = Wallet cards off.
+      wallet: {
+        passTypeId: str(env.WALLET_PASS_TYPE_ID, ''),
+        certPath: str(env.WALLET_CERT_PATH, ''),
+        keyPath: str(env.WALLET_KEY_PATH, ''),
+        keyPassword: str(env.WALLET_KEY_PASSWORD, ''),
+        wwdrPath: str(env.WALLET_WWDR_PATH, ''),
+      },
     },
   };
 }

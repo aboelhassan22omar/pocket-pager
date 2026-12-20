@@ -43,8 +43,29 @@ struct PagerAPI {
         let _: OK = try await send("\(branch(shopId))/subscribe", method: "POST", body: try JSONEncoder().encode(body))
     }
 
+    /// This phone's loyalty card at the branch (its device cookie rides on URLSession.shared).
+    func loyalty(shopId: String) async throws -> LoyaltyCard {
+        try await send("\(branch(shopId))/loyalty", method: "GET", body: nil)
+    }
+
+    /// The Apple Wallet card file of this phone at the branch.
+    func walletPass(shopId: String) async throws -> Data {
+        var request = URLRequest(url: base.appendingPathComponent("\(branch(shopId))/wallet.pkpass"))
+        request.timeoutInterval = 15
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw PagerError(message: "مفيش كارت") }
+        return data
+    }
+
     func reviewClick(shopId: String, orderId: String) async throws {
         let _: OK = try await send("\(branch(shopId))/orders/\(orderId)/review-click", method: "POST", body: nil)
+    }
+
+    struct LoyaltyCard: Decodable {
+        let enabled: Bool
+        let stamps: Int?
+        let rewards: Int?
+        let wallet: Bool?
     }
 
     private struct OK: Decodable {

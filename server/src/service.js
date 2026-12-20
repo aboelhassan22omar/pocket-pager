@@ -11,7 +11,7 @@ const NEXT_STATUS = { preparing: 'ready', ready: 'picked', out_for_delivery: 'pi
 
 // Order lifecycle + fan-out to SSE (bus) and push (notifier). Every function takes the
 // branch context it was resolved for; events only ever go to that branch's channels.
-export function createService({ control, tenants, bus, notifier, screens, config, log }) {
+export function createService({ control, tenants, bus, notifier, screens, config, log, wallet = null }) {
   let jobCursor = 0;
   const etaCache = new Map(); // branchId -> {key, at, stats}
   const lastQueue = new Map(); // branchId -> Map(orderId -> sent key)
@@ -151,6 +151,7 @@ export function createService({ control, tenants, bus, notifier, screens, config
     if (loyaltyEnabled(shop) && updated.device_hash && (!shop.loyalty_product || product)) {
       ctx.store.stamp(updated, shop.loyalty_every);
       bus.emit(channels(ctx.branch.id).order(order.id), 'loyalty', loyaltyView(shop, ctx.store.loyaltyCard(updated.device_hash)));
+      wallet?.cardChanged(ctx.branch.id, updated.device_hash);
     }
     return ctx.store.getOrder(order.id);
   }
@@ -225,6 +226,7 @@ export function createService({ control, tenants, bus, notifier, screens, config
       if (!shop.loyalty_product || product) ctx.store.stamp(updated, shop.loyalty_every);
       const card = loyaltyView(shop, ctx.store.loyaltyCard(updated.device_hash));
       bus.emit(channels(ctx.branch.id).order(order.id), 'loyalty', card);
+      wallet?.cardChanged(ctx.branch.id, updated.device_hash);
     }
     return updated;
   }
@@ -234,6 +236,7 @@ export function createService({ control, tenants, bus, notifier, screens, config
     if (!loyaltyEnabled(shop) || !ctx.store.redeem(order)) throw new HttpError(409, 'مفيش مكافأة على الطلب ده');
     const updated = ctx.store.getOrder(order.id);
     publishOrder(ctx, updated, shop);
+    if (updated.device_hash) wallet?.cardChanged(ctx.branch.id, updated.device_hash);
     return updated;
   }
 

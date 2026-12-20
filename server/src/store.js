@@ -600,6 +600,11 @@ export class BranchStore {
 
   // ---- loyalty ----
 
+  /** True when this device took a number here (so it may have a Wallet card). */
+  hasLoyaltyDevice(deviceHash) {
+    return Boolean(this.db.prepare('SELECT 1 FROM loyalty_devices WHERE token_hash = ?').get(deviceHash));
+  }
+
   /** {stamps, rewards (unredeemed)} for one device; zeros for an unknown one. */
   loyaltyCard(deviceHash) {
     const device = deviceHash ? this.db.prepare('SELECT stamps FROM loyalty_devices WHERE token_hash = ?').get(deviceHash) : null;
