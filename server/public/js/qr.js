@@ -2,6 +2,7 @@ import { applyTheme } from './color.js';
 import { icons } from './icons.js';
 import { showQr } from './qr-build.js';
 import { loadStaffState, staffEvents } from './staff.js';
+import { maybeTour } from './tour.js';
 import { esc, reloadOnNewVersion, shopIdFromPath } from './util.js';
 import { keepAwake } from './wakelock.js';
 
@@ -148,6 +149,15 @@ function tick() {
   requestAnimationFrame(tick);
 }
 
+// The first-run tour of this screen (js/tour.js), for whoever sets it up in front of customers.
+const TOUR = [
+  { el: '#qr-frame', title: 'الكود اللي العميل بيمسحه', text: 'خلّي الشاشة دي قدّام العميل، على تابلت أو شاشة. يمسح الكود بكاميرا موبايله وياخد رقمه، من غير أي تطبيق.' },
+  { el: '#qr-multi', title: 'كود لكل طلب', text: 'كل طلب الكاشير بيضربه بيظهر كوده هنا، والعميل يمسح الكود بتاعه هو.' },
+  { el: '#countdown', title: 'الكود بيتغيّر لوحده', text: 'كل شوية بيطلع كود جديد، عشان محدش ياخد رقم وهو مش في المحل. سيب الشاشة مفتوحة وخلاص.' },
+  { el: '#print', title: 'اطبع الكود الثابت', text: 'لو عايز تحط الكود على الترابيزات أو على الكاشير، اطبعه من هنا.' },
+  { el: '#back', title: 'رجوع للطلبات', text: 'من هنا ترجع لشاشة الكاشير. الشاشة دي بتفضل صاحية طول ما هي مفتوحة.' },
+];
+
 async function boot() {
   reloadOnNewVersion();
   let state;
@@ -164,6 +174,7 @@ async function boot() {
   $('print').addEventListener('click', () => window.print());
   render(state);
   requestAnimationFrame(tick);
+  maybeTour('qr', TOUR, { rev: state.shop?.tourRev ?? 0, delay: 1200 });
 
   keepAwake();
   document.addEventListener('pointerdown', () => keepAwake(), { once: true });

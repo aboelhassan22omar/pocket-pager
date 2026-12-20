@@ -466,6 +466,8 @@ const ACTION_TEXT = {
   'device.rename': (e) => `اسم جهاز جديد: ${e.detail?.name ?? ''}`,
   'device.revoke': (e) => `فصل جهاز: ${e.detail?.name ?? ''}`,
   'device.reload': (e) => `تحديث شاشة جهاز: ${e.detail?.name ?? ''}`,
+  'device.tour': (e) => `الشرح على جهاز: ${e.detail?.name ?? ''}`,
+  'branch.tour': () => 'شغّل الشرح تاني في الفرع',
   'branch.rename': (e) => `تغيير اسم الفرع لـ «${e.detail?.name ?? ''}»`,
   'branch.pin_reset': () => 'رقم سري جديد للموظفين',
   'branch.trial_extend': (e) => `مدّ التجربة ${e.detail?.days ?? ''} يوم`,
@@ -729,6 +731,7 @@ function branchMenu(id) {
     ['timezone', 'البلد (التوقيت)'],
     ['features', 'الخصائص'],
     ['printer', 'كود الطلب على الفاتورة (الطابعة)'],
+    ['tour', 'شغّل الشرح تاني'],
     [manualStop ? 'resume' : 'suspend', manualStop ? 'شغّل الفرع تاني' : 'وقّف الفرع'],
     ['trash', 'انقل لسلة المهملات'],
   ];
@@ -760,6 +763,13 @@ function branchAction(op, b) {
       title: `توقيت ${b.name}`, intro: 'بيحدد إمتى الأرقام تبدأ من 1، وساعات الزحمة في التحليلات. عدّ النهارده مش بيتأثر.',
       fields: [tzField(b.timezone)],
       onSubmit: async (v) => { await post(`${path}/timezone`, { tz: v.tz }); await done('التوقيت اتغيّر'); },
+    });
+  } else if (op === 'tour') {
+    openForm({
+      title: `شغّل الشرح تاني في ${b.name}`,
+      intro: 'شرح أول مرة هيظهر تاني على كل شاشات الفرع: الكاشير، والكود، ولوحة صاحب المطعم. الشاشات المفتوحة دلوقتي هيظهر عليها على طول، والباقي أول ما تتفتح.',
+      submit: 'شغّله',
+      onSubmit: async () => { await post(`${path}/tour`); await done('الشرح هيظهر على شاشات الفرع'); },
     });
   } else if (op === 'rename') {
     openForm({
@@ -1015,7 +1025,8 @@ async function appSheet(brandId, { focusErrors = false } = {}) {
         <h3 class="form-heading">الأجهزة</h3>
         ${devicesHtml(view, branches, {
           actions: (d) => `
-            ${d.online ? `<button class="link-btn" data-op="reload" data-device="${esc(d.id)}" type="button">حدّث الشاشة</button>` : ''}
+            ${d.online ? `<button class="link-btn" data-op="reload" data-device="${esc(d.id)}" type="button">حدّث الشاشة</button>
+              <button class="link-btn" data-op="tour" data-device="${esc(d.id)}" type="button">شغّل الشرح</button>` : ''}
             <button class="link-btn" data-op="revoke" data-device="${esc(d.id)}" type="button">افصل</button>`,
         })}
         <h3 class="form-heading" id="app-errors">سجل الأخطاء</h3>
@@ -1078,6 +1089,15 @@ async function appSheet(brandId, { focusErrors = false } = {}) {
       try {
         await post(`${base}/devices/${encodeURIComponent(id)}/reload`);
         toast('الشاشة اتحدّثت على الجهاز');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    } else if (op === 'tour') {
+      // The first-run tour, now, on this device's open screen only.
+      const id = e.target.closest('[data-device]').dataset.device;
+      try {
+        await post(`${base}/devices/${encodeURIComponent(id)}/tour`);
+        toast('الشرح ظهر على الجهاز');
       } catch (err) {
         toast(err.message, 'error');
       }

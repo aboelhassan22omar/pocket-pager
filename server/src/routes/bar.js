@@ -223,8 +223,8 @@ export default async function barRoutes(app, deps) {
           sse.close();
           return;
         }
-        if (event === 'reload') {
-          if (!data.deviceId || (appDevice && data.deviceId === appDevice)) sse.send('reload', {});
+        if (event === 'reload' || event === 'tour') {
+          if (!data.deviceId || (appDevice && data.deviceId === appDevice)) sse.send(event, event === 'tour' ? { tourRev: data.tourRev ?? null } : {});
         } else {
           sse.send(event, data);
         }

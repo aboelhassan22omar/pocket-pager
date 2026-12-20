@@ -265,6 +265,11 @@ export const BRANCH_MIGRATIONS = [
   ALTER TABLE orders ADD COLUMN dest_lat REAL;
   ALTER TABLE orders ADD COLUMN dest_lng REAL;
   `,
+  // 18: the first-run tour. Each screen shows it once per device; the super admin's «شغّل الشرح
+  //     تاني» raises tour_rev, and every screen that saw an older one shows it again.
+  `
+  ALTER TABLE branch_settings ADD COLUMN tour_rev INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export function openBranchDb(file, { backupFile } = {}) {

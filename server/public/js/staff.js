@@ -108,6 +108,14 @@ export function staffEvents(shopId, handlers, onStatus, { screen = 'bar' } = {})
     es = new EventSource(`/api/bar/${encodeURIComponent(shopId)}/events?screen=${screen}`);
     es.addEventListener('open', () => status(true));
     es.addEventListener('reload', () => location.reload());
+    // The super admin's «شغّل الشرح»: the screen runs its first-run tour now (js/tour.js).
+    es.addEventListener('tour', (e) => {
+      let detail = {};
+      try {
+        detail = JSON.parse(e.data);
+      } catch { /* none */ }
+      window.dispatchEvent(new CustomEvent('pp:tour', { detail }));
+    });
     // After a deploy the stream reconnects to the new server: its build says so right away.
     es.addEventListener('hello', (e) => {
       try {

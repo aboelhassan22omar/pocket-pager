@@ -127,6 +127,8 @@ export const barShop = (shop) => ({
   lateAfterMinutes: shop.late_after_minutes ?? 10,
   reviewClicks: shop.review_clicks ?? 0,
   themeVersion: shop.theme_version ?? 0,
+  // The first-run tour shows again on every screen that saw an older one.
+  tourRev: shop.tour_rev ?? 0,
   posOnly: Boolean(shop.pos_only),
   orderQr: Boolean(shop.order_qr),
   orderShare: shop.order_share == null ? true : Boolean(shop.order_share),
