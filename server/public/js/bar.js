@@ -202,6 +202,21 @@ function setModes(shop) {
   $('manual-help').hidden = !manualMode;
   // Typed receipts make the orders here; «طلب جديد» would skip the receipt.
   $('new-order').hidden = !shop.orderQr || manualMode;
+  if (shop.printAgent) askPrinterSetup();
+}
+
+// The POS link through the receipt printer, on the Windows cashier app: the app sets the printer
+// up by itself (Windows asks the cashier one «نعم»), once per PC; nothing to run by hand.
+let printerAsked = false;
+async function askPrinterSetup() {
+  if (printerAsked || !window.ipc?.postMessage) return;
+  printerAsked = true;
+  try {
+    const { url } = await api(`${base}/printer-setup`);
+    if (url) window.ipc.postMessage(`printer:${url}`);
+  } catch {
+    printerAsked = false; // offline: next time the shop comes in
+  }
 }
 
 async function addReceipt(e) {
@@ -468,19 +483,27 @@ const NEXT_STATUS = { preparing: 'ready', ready: 'picked' };
 
 async function act(id, path, body) {
   // Every change says what this screen saw, so a second screen can't move the order twice.
-  const seen = orders.get(id)?.status;
+  const before = orders.get(id);
+  const seen = before?.status;
+  // The tile moves at the tap, not a round trip later; the server's answer confirms it, and a
+  // refusal puts the tile back as it was. Dispatch waits: it needs the driver picked first.
+  const instant = path === 'advance' ? NEXT_STATUS[seen] : path === 'status' ? body?.status : null;
+  if (before && instant && !isDelivery(before)) upsert({ ...before, status: instant });
   try {
     const updated = await api(`${base}/orders/${encodeURIComponent(id)}/${path}`, { method: 'POST', body: { ...(body ?? {}), ...(seen ? { from: seen } : {}) } });
     upsert(updated);
     return updated;
   } catch (err) {
+    // Back to what it was; the cases below then show what the server says or queue the tap.
+    if (before && instant && !isDelivery(before) && !isOffline(err)) upsert(before);
     if (err.status === 409 && err.data?.order) {
       upsert(err.data.order);
       toast(err.message);
       return null;
     }
-    // Status changes wait for the connection; the screen moves on right away.
-    const o = orders.get(id);
+    // Status changes wait for the connection; the screen moves on right away. From the order as
+    // it was before the tap: the tile has already moved, so its status is one step ahead.
+    const o = before;
     if (isOffline(err) && o && path === 'dispatch') {
       enqueue({ kind: 'dispatch', id, from: seen, driverId: body.driverId, ...(body.product ? { product: true } : {}) });
       const d = drivers.find((x) => x.id === body.driverId);
@@ -765,6 +788,18 @@ function renderAnnouncements(list) {
     <button class="btn btn-primary" type="button" data-read="${first.id}">تمام، قريتها</button>`;
 }
 
+/** «النهارده» under the counter: hidden until the day's first order. */
+function renderToday(today) {
+  const box = $('today-bar');
+  box.hidden = !today?.orders;
+  if (box.hidden) return;
+  $('today-orders').textContent = String(today.orders);
+  $('today-prep').textContent = today.prepMinutes == null ? '—' : String(today.prepMinutes);
+  $('today-prep-unit').hidden = today.prepMinutes == null;
+  $('today-late').textContent = String(today.late);
+  $('today-late').classList.toggle('is-alert', today.late > 0);
+}
+
 function renderPaused(shop) {
   $('paused-banner').hidden = !shop.paused;
 }
@@ -779,6 +814,7 @@ function applyState(state) {
   $('staff-name').hidden = !state.staff;
   $('staff-name').textContent = state.staff ? state.staff.name : '';
   renderCounter(state.counter);
+  renderToday(state.today);
   lateAfterMs = (state.shop.lateAfterMinutes ?? 10) * 60_000;
   drivers = state.drivers ?? [];
   setModes(state.shop);

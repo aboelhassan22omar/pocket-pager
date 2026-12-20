@@ -53,6 +53,11 @@
         </div>
         <button class="btn count-btn" id="count-minus" type="button" aria-label="ارجع رقم لورا">−</button>
       </section>
+      <section class="today-bar" id="today-bar" aria-label="النهارده" hidden>
+        <p><span>طلبات النهارده</span><strong class="num" id="today-orders"></strong></p>
+        <p><span>بيجهز في</span><strong><span class="num" id="today-prep"></span> <small id="today-prep-unit">د</small></strong></p>
+        <p><span>اتأخر</span><strong class="num" id="today-late"></strong></p>
+      </section>
       <button class="btn btn-block new-delivery" id="new-delivery" type="button" hidden><span id="new-delivery-icon" aria-hidden="true"></span>توصيل جديد</button>
       <p class="board-meta" id="board-meta"></p>
       <div id="grid" class="grid" role="list"></div>

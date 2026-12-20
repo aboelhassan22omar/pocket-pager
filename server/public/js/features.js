@@ -9,6 +9,18 @@ import { api, esc } from './util.js';
 
 const FORCED = 'مقفولة من الإدارة';
 
+// The POS link through the receipt printer: which order types it acts on.
+const ORDER_TYPE_LABELS = [['dine_in', 'صالة'], ['takeaway', 'تيك أواي'], ['delivery', 'دليفري']];
+const orderTypeFields = (b) => [
+  { type: 'heading', label: 'يشتغل على أنهي طلبات؟' },
+  ...ORDER_TYPE_LABELS.map(([t, label]) => ({ name: `type_${t}`, type: 'toggle', label, value: (b.printAgent?.types ?? ['dine_in', 'takeaway', 'delivery']).includes(t) })),
+  {
+    type: 'html',
+    html: '<p class="muted small">بنعرف نوع الطلب من الكلام المكتوب على الفاتورة (صالة، تيك أواي، دليفري). الفاتورة اللي مش مكتوب عليها نوع بتتحسب تيك أواي. وبرنامج الكاشير على الكمبيوتر بيظبط الطابعة لوحده أول مرة: ويندوز هيسأل مرة واحدة «تسمح؟»، دوس «نعم».</p>',
+  },
+];
+const chosenTypes = (v) => ORDER_TYPE_LABELS.map(([t]) => t).filter((t) => v[`type_${t}`] === 'on' || v[`type_${t}`] === true);
+
 /**
  * key: what the list calls it. on(b): is it on. body(on): what the server takes.
  * details(b): the fields of its own sheet (none = just a switch). needs(b): it can't be on
@@ -32,6 +44,24 @@ const FEATURES = [
     }],
     save: (v) => ({ deliveryCloseMinutes: Number(v.deliveryCloseMinutes) }),
     drivers: true,
+  },
+  {
+    key: 'posNumbers', icon: 'print', title: 'رقم الفاتورة من سيستم الكاشير',
+    text: 'أول ما الكاشير يطبع الفاتورة، رقمها يظهر هنا لوحده، والعميل يمسح الكود يلاقي «رقم فاتورتك كذا». من غير ما حد يكتب حاجة.',
+    on: (b) => b.printAgent?.numbers && !b.printAgent?.qr,
+    body: (on) => ({ printAgent: { numbers: on, ...(on ? { qr: false } : {}) } }),
+    needs: () => true,
+    details: (b) => orderTypeFields(b),
+    save: (v) => ({ printAgent: { types: chosenTypes(v) } }),
+  },
+  {
+    key: 'posQr', icon: 'qr', title: 'QR في آخر الفاتورة',
+    text: 'كل فاتورة بتتطبع في آخرها QR خاص بيها، العميل يمسحه ويتابع طلبه هو بالظبط.',
+    on: (b) => b.printAgent?.qr,
+    body: (on) => ({ printAgent: { qr: on, ...(on ? { numbers: false } : {}) } }),
+    needs: () => true,
+    details: (b) => orderTypeFields(b),
+    save: (v) => ({ printAgent: { types: chosenTypes(v) } }),
   },
   {
     key: 'manualNumbers', icon: 'print', title: 'رقم الفاتورة فوق شاشة الكاشير',
@@ -106,6 +136,15 @@ const FEATURES = [
   },
 ];
 
+/** A feature's fields and its switch together; an object in both (printAgent) is merged too. */
+function mergeBodies(a, c) {
+  const out = { ...a, ...c };
+  for (const k of Object.keys(c)) {
+    if (a[k] && typeof a[k] === 'object' && c[k] && typeof c[k] === 'object') out[k] = { ...a[k], ...c[k] };
+  }
+  return out;
+}
+
 function rowHtml(f, b) {
   const forced = f.forced && b.forcedOff.includes(f.forced);
   const on = Boolean(f.on(b)) && !forced;
@@ -165,7 +204,7 @@ export function openFeatureList(branch, { base, fresh, openDrivers }) {
       if (image && image.size > 500 * 1024) {
         throw Object.assign(new Error('الصورة لازم تكون أقل من 500 كيلوبايت'), { data: { field: 'promoImage' } });
       }
-      const body = { ...f.save(v), ...(turnOn ? f.body(true) : {}) };
+      const body = mergeBodies(f.save(v), turnOn ? f.body(true) : {});
       await api(`${url()}/settings`, { method: 'POST', body });
       if (image) await api(`${url()}/promo-image`, { method: 'POST', raw: image, contentType: image.type });
       else if (v.promoImageRemove === 'on') await api(`${url()}/promo-image`, { method: 'DELETE', body: {} });

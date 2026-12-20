@@ -134,6 +134,24 @@ export function isCashierApp(doc = globalThis.document) {
   return Boolean(doc) && /(^|;\s*)sp_app=/.test(doc.cookie ?? '');
 }
 
+/**
+ * Light mode (glass.css [data-lite]): no live blur, nothing that animates forever. On in the
+ * cashier apps (a PC that shows the screen all day) and on weak devices (4 cores or fewer, or
+ * 4 GB of memory or less; never on an iPhone or iPad). `?lite=0` / `?lite=1` forces it, for a look on any device.
+ */
+export function wantsLite(doc = globalThis.document, nav = globalThis.navigator) {
+  const forced = new URLSearchParams(globalThis.location?.search ?? '').get('lite');
+  if (forced === '0' || forced === '1') return forced === '1';
+  if (isCashierApp(doc)) return true;
+  // iPhones and iPads draw the glass smoothly, and Safari may report fewer cores than it has.
+  if (nav && isIOS(nav)) return false;
+  const cores = nav?.hardwareConcurrency ?? 8;
+  const memory = nav?.deviceMemory ?? 8;
+  return cores <= 4 || memory <= 4;
+}
+
+if (globalThis.document?.documentElement && wantsLite()) globalThis.document.documentElement.dataset.lite = '';
+
 export function isIOS(nav) {
   return /iP(hone|ad|od)/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
 }

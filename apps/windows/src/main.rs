@@ -31,7 +31,7 @@ use windows_sys::Win32::System::Threading::CreateMutexW;
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     FindWindowW, LoadImageW, MessageBoxW, SendMessageW, SetForegroundWindow, ShowWindow, ICON_BIG, ICON_SMALL,
-    IMAGE_ICON, LR_DEFAULTSIZE, LR_LOADFROMFILE, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK, SW_RESTORE, SW_SHOWNORMAL,
+    IMAGE_ICON, LR_DEFAULTSIZE, LR_LOADFROMFILE, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK, SW_HIDE, SW_RESTORE, SW_SHOWNORMAL,
     WM_SETICON,
 };
 use wry::{NewWindowResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindows};
@@ -110,6 +110,35 @@ fn message(title: &str, text: &str, warning: bool) {
     unsafe { MessageBoxW(std::ptr::null_mut(), wide(text).as_ptr(), wide(title).as_ptr(), flags) };
 }
 
+/// The POS link through the receipt printer ("printer:<url>" from the cashier page): the branch's
+/// installer from its own server, run as admin with no window. Windows asks the cashier once
+/// («تسمح للتطبيق يعمل تغييرات؟»); after that the agent runs on its own. Skipped when the agent
+/// is set up on this PC already, and asked at most once while the app is open.
+fn printer_setup_url_ok(server: &str, url: &str) -> bool {
+    let Some(rest) = url.strip_prefix(&format!("{server}/api/pos/")) else { return false };
+    rest.ends_with("/printer.ps1?quiet=1")
+        && rest.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '-' | '_' | '?' | '='))
+}
+
+fn printer_set_up() -> bool {
+    std::env::var_os("ProgramData")
+        .map(|d| PathBuf::from(d).join("PocketPagerPrint").join("config.json").exists())
+        .unwrap_or(false)
+}
+
+fn start_printer_setup(url: &str) {
+    let params = format!(
+        "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command \"[Net.ServicePointManager]::SecurityProtocol='Tls12'; irm '{url}' | iex\""
+    );
+    let ps = std::env::var_os("SystemRoot")
+        .map(|r| PathBuf::from(r).join("System32").join("WindowsPowerShell").join("v1.0").join("powershell.exe"))
+        .unwrap_or_else(|| PathBuf::from("powershell.exe"));
+    let ps = ps.to_string_lossy().to_string();
+    std::thread::spawn(move || unsafe {
+        ShellExecuteW(std::ptr::null_mut(), wide("runas").as_ptr(), wide(&ps).as_ptr(), wide(&params).as_ptr(), std::ptr::null(), SW_HIDE);
+    });
+}
+
 fn open_outside(url: &str) {
     if url.starts_with("https://") || url.starts_with("http://") || url.starts_with("mailto:") || url.starts_with("tel:") {
         unsafe {
@@ -153,7 +182,7 @@ fn install_and_relaunch(config: &Config, dir: &Path) -> bool {
     if std::fs::create_dir_all(dir).is_err() || std::fs::copy(&current, &target).is_err() {
         return false;
     }
-    make_shortcuts(config, dir, &target);
+    // The shortcuts are made by the installed copy, in the background (its icon isn't there yet).
     Command::new(&target).current_dir(dir).spawn().is_ok()
 }
 
@@ -301,13 +330,13 @@ fn main() {
         unsafe { CreateMutexW(std::ptr::null(), 0, mutex_name.as_ptr()) };
     }
     let data_dir = dir.clone().unwrap_or_else(std::env::temp_dir).join("data");
+    // First start of a new build (after an update): its icon and shortcuts. PowerShell and the
+    // icon download take seconds on a slow PC, so they run after the window is up (below).
+    let mut refresh_shortcuts = false;
     if let Some(dir) = &dir {
-        // First start of a new build (after an update): its icon and shortcuts.
         let exe = installed_exe(&config, dir);
         let _ = std::fs::remove_file(exe.with_extension("exe.old"));
-        if !dir.join(config.icon_name()).exists() {
-            make_shortcuts(&config, dir, &exe);
-        }
+        refresh_shortcuts = !dir.join(config.icon_name()).exists();
     }
 
     // A cashier screen stays on; the owner's app sleeps like any app.
@@ -340,7 +369,18 @@ fn main() {
         Err(_) => return,
     };
     if let Some(dir) = &dir {
-        set_window_icon(window.hwnd(), &dir.join(config.icon_name()));
+        let ico = dir.join(config.icon_name());
+        if refresh_shortcuts {
+            let hwnd = window.hwnd();
+            let (dir, exe) = (dir.clone(), installed_exe(&config, dir));
+            let shortcut_config = Config { name: config.name.clone(), server: config.server.clone(), brand: config.brand.clone(), key: String::new(), role: config.role.clone(), build: config.build.clone() };
+            std::thread::spawn(move || {
+                make_shortcuts(&shortcut_config, &dir, &exe);
+                set_window_icon(hwnd, &ico);
+            });
+        } else {
+            set_window_icon(window.hwnd(), &ico);
+        }
     }
 
     let server = config.server.clone();
@@ -348,6 +388,8 @@ fn main() {
     // "update:<url>" from the page (public/js/app-update.js): only the brand's own download link.
     let update_prefix = format!("{}/app/{}/download/windows?", config.server, config.brand);
     let update_dir = dir.clone();
+    let printer_server = config.server.clone();
+    let printer_asked = std::cell::Cell::new(false);
     let update_config = Config { name: String::new(), ..config };
     let mut context = WebContext::new(Some(data_dir));
     let webview = WebViewBuilder::new_with_web_context(&mut context)
@@ -369,6 +411,13 @@ fn main() {
             NewWindowResponse::Deny
         })
         .with_ipc_handler(move |req| {
+            if let Some(url) = req.body().strip_prefix("printer:") {
+                if !printer_asked.get() && printer_setup_url_ok(&printer_server, url) && !printer_set_up() {
+                    printer_asked.set(true);
+                    start_printer_setup(url);
+                }
+                return;
+            }
             let Some(url) = req.body().strip_prefix("update:") else { return };
             if let Some(dir) = &update_dir {
                 if url.starts_with(&update_prefix) {

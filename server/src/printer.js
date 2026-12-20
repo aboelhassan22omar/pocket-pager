@@ -39,14 +39,76 @@ function userRegex(source, field) {
   }
 }
 
-/** The branch's printer settings, or null when the agent is off for it. */
+// ---- what the agent does with a receipt: two features, each on its own, for chosen order types ----
+
+/** The order types a receipt can say it is. */
+export const ORDER_TYPES = ['dine_in', 'takeaway', 'delivery'];
+
+// Words a receipt uses for its type, Arabic (as Egyptian POS systems print them) and English.
+// The first type found wins in this order: delivery receipts often also say «سفري» or «تيك أواي».
+const TYPE_WORDS = {
+  delivery: /دليفري|ديليفري|دلفري|توصيل|\bdelivery\b|\bdelivered\b/i,
+  dine_in: /صال[ةه]|ترابيز[ةه]|طاول[ةه]|\bdine[\s-]*in\b|\btable\s*(?:no\.?|#|:)?\s*\d/i,
+  takeaway: /تيك\s*[أا]واي|تيكاواي|سفري|استلام|\btake[\s-]*away\b|\bto[\s-]*go\b|\bpick[\s-]*up\b|\bcarry[\s-]*out\b/i,
+};
+
+/**
+ * The receipt's order type from its words, or null when it says none. A receipt that says none
+ * counts as takeaway (orderTypeHandled): most counters print nothing for an ordinary order.
+ */
+export function orderTypeOf(text) {
+  for (const type of ['delivery', 'dine_in', 'takeaway']) if (TYPE_WORDS[type].test(text ?? '')) return type;
+  return null;
+}
+
+/** Does this branch act on a receipt of this type? (null: no type word: takeaway.) */
+export const orderTypeHandled = (type, config) => (config?.types ?? ORDER_TYPES).includes(type ?? 'takeaway');
+
+/**
+ * The branch's printer settings, or null when the agent does nothing for it. `qr`: a QR at the
+ * end of each receipt (the agent from the start: on for settings saved before the switches).
+ * `numbers`: the receipt's number becomes the order the customer gets by scanning the branch's
+ * code, with nothing added to the paper. `types`: the order types it does this for.
+ */
 export function printerConfig(shop) {
   if (!shop?.print_agent) return null;
   try {
-    return JSON.parse(shop.print_agent);
+    const c = JSON.parse(shop.print_agent);
+    const out = {
+      ...c,
+      qr: c.qr ?? true,
+      numbers: Boolean(c.numbers),
+      types: Array.isArray(c.types) ? c.types.filter((t) => ORDER_TYPES.includes(t)) : [...ORDER_TYPES],
+    };
+    return out.qr || out.numbers ? out : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * The owner's switches (body.printAgent = { qr, numbers, types }) on top of what is stored, the
+ * super's reading patterns kept. Returns the JSON to store; both off keeps the patterns, off.
+ */
+export function ownerPrinterFields(input, stored) {
+  if (!input || typeof input !== 'object') throw new HttpError(400, 'إعدادات الربط مش مظبوطة', { field: 'printAgent' });
+  let current = {};
+  try {
+    current = stored ? JSON.parse(stored) : {};
+  } catch {
+    current = {};
+  }
+  const types = Array.isArray(input.types) ? [...new Set(input.types.filter((t) => ORDER_TYPES.includes(t)))] : current.types ?? [...ORDER_TYPES];
+  const next = {
+    ...current,
+    qr: 'qr' in input ? input.qr === true : current.qr ?? false,
+    numbers: 'numbers' in input ? input.numbers === true : Boolean(current.numbers),
+    types,
+  };
+  if ((next.qr || next.numbers) && !types.length) {
+    throw new HttpError(400, 'اختار نوع طلب واحد على الأقل (صالة، تيك أواي، أو دليفري)', { field: 'types' });
+  }
+  return JSON.stringify(next);
 }
 
 /** The super's form -> the stored settings (null: off). */
@@ -88,8 +150,9 @@ export function isSkipped(text, config) {
 const psQuote = (s) => String(s ?? '').replace(/'/g, "''");
 
 /** The installer, ready to run on the branch's PC (it asks for admin by itself). */
-export function installScript({ server, branch, token, printer }) {
+export function installScript({ server, branch, token, printer, quiet = false }) {
   return script('install.ps1')
+    .replace("'__QUIET__'", quiet ? "'1'" : "'0'")
     .replace("'__SERVER__'", `'${psQuote(server)}'`)
     .replace("'__BRANCH__'", `'${psQuote(branch)}'`)
     .replace("'__TOKEN__'", `'${psQuote(token)}'`)

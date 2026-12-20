@@ -10,6 +10,7 @@ import { staleDevices } from './apps.js';
 import { isDemo, isSandbox, sandboxCount } from './demo.js';
 import { unseal } from './vault.js';
 import { logoUrl } from './views.js';
+import { ORDER_TYPES, printerConfig } from './printer.js';
 
 function branchStats(ctx, shop, { since, now }) {
   const db = ctx.store.db;
@@ -27,6 +28,20 @@ function branchStats(ctx, shop, { since, now }) {
     lateToday: Number(row.late_today ?? 0),
     lastOrderAt: row.last_order_at ?? null,
   };
+}
+
+/**
+ * The cashier screen's «النهارده»: this business day's orders, the middle time from order to
+ * ready (minutes, null before the first ready order), and how many took longer than «اتأخر».
+ */
+export function branchToday({ config }, ctx, shop, now = Date.now()) {
+  const branch = ctx.branch;
+  const since = businessDayStart(branchTz(branch, config), branch.day_start_hour ?? 0, now);
+  const { ordersToday, lateToday } = branchStats(ctx, shop, { since, now });
+  const prep = ctx.store.db.prepare(`SELECT ready_at - created_at AS ms FROM orders
+    WHERE created_at >= ? AND ready_at IS NOT NULL AND ready_at >= created_at`).all(since).map((r) => Number(r.ms));
+  const mid = median(prep);
+  return { orders: ordersToday, late: lateToday, prepMinutes: mid == null ? null : Math.max(1, Math.round(mid / 60_000)) };
 }
 
 const WEEK = 7 * 86_400_000;
@@ -53,6 +68,21 @@ function deviceCounts({ control, screens }, brandId) {
 function lastPayment(control, branchId) {
   const p = control.payments(branchId)[0];
   return p ? { amountEgp: p.amount_egp, periodEnd: p.period_end } : null;
+}
+
+/** The POS link through the printer, for the owner: its switches and the last receipt it saw. */
+function printAgentView(shop) {
+  const c = shop ? printerConfig(shop) : null;
+  let last = null;
+  try {
+    last = shop?.print_last ? JSON.parse(shop.print_last) : null;
+  } catch {
+    last = null;
+  }
+  return {
+    qr: Boolean(c?.qr), numbers: Boolean(c?.numbers), types: c?.types ?? [...ORDER_TYPES],
+    lastAt: last?.at ?? null, lastNumber: last?.number ?? null,
+  };
 }
 
 function branchSummary(deps, branch, now, { withPin = false, apps = {} } = {}) {
@@ -92,6 +122,7 @@ function branchSummary(deps, branch, now, { withPin = false, apps = {} } = {}) {
     paused: Boolean(shop?.paused),
     deliveryCloseMinutes: shop?.delivery_close_minutes ?? 60,
     orderShare: shop?.order_share == null ? true : Boolean(shop.order_share),
+    printAgent: printAgentView(shop),
     promoImageUrl: shop?.promo_image ? `/media/b/${branch.id}/${shop.promo_image}` : null,
     promoStartsAt: shop?.promo_starts_at ?? null,
     promoEndsAt: shop?.promo_ends_at ?? null,

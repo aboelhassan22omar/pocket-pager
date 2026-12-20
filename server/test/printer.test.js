@@ -70,12 +70,26 @@ describe('the receipt printer agent, server side', () => {
     assert.equal((await fetch(`${server.url}/api/pos/prn-a/wrong-token/printer.ps1`)).status, 404);
   });
 
-  test('a readable receipt: its order, with its number, and the QR to add', async () => {
+  // The customer scanning the receipt's QR: /r/<branch>/<static key>/<number>, then the claim.
+  const scan = async (ticket) => {
+    const k = new URL((await bar.get('/api/bar/prn-a/state')).data.qr.staticUrl).searchParams.get('k');
+    const r = await fetch(`${server.url}/r/prn-a/${k}/${ticket}`, { redirect: 'manual' });
+    const to = new URL(r.headers.get('location'), server.url);
+    if (to.searchParams.get('o')) return { id: to.searchParams.get('o'), joined: true };
+    return (await client(server.url).post('/api/b/prn-a/claim', { k, receipt: to.searchParams.get('r') })).data;
+  };
+
+  test('a readable receipt: the QR to add; no order until its customer scans it', async () => {
     const res = await job('MY CAFE\nOrder No: 27\nLatte 45.00');
     assert.equal(res.status, 200);
     assert.equal(res.data.number, '27');
     assert.ok(hasRaster(res.data.append));
-    assert.ok((await open()).some((o) => o.number === 27));
+    assert.ok(!(await open()).some((o) => o.number === 27), 'not on the cashier screen before the scan');
+    const mine = await scan('27');
+    assert.equal(mine.number, 27);
+    assert.ok((await open()).some((o) => o.number === 27), 'on the cashier screen after it');
+    const friend = await scan('27');
+    assert.equal(friend.id, mine.id, 'a second phone on the same paper joins the same order');
   });
 
   test('the same receipt again (reprint, a second copy): the same order, no new one', async () => {
@@ -101,6 +115,7 @@ describe('the receipt printer agent, server side', () => {
 
   test('a cancel slip cancels that receipt\'s order and prints as it is', async () => {
     await job('MY CAFE\nOrder No: 31\nFalafel');
+    await scan('31');
     assert.ok((await open()).some((o) => o.number === 31));
     const res = await job('*** VOID ***\nOrder No: 31');
     assert.equal(res.data.append, null);

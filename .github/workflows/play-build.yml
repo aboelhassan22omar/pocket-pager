@@ -8,13 +8,22 @@ name: Google Play app
 #   PLAY_UPLOAD_KEYSTORE   the .jks, base64 (base64 -w0 upload.jks)
 #   PLAY_KEY_ALIAS         its alias
 #   PLAY_KEY_PASSWORD      its password (store and key)
+# Not a merge gate: on a PR only when the app itself changes; after a server change lands on
+# main, as a check that holds nothing up. A newer push cancels the run in progress.
 on:
   pull_request:
     paths:
       - 'apps/play/**'
-      - 'server/src/**'
       - '.github/workflows/play-build.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'server/src/**'
   workflow_dispatch:
+
+concurrency:
+  group: play-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

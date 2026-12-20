@@ -2,10 +2,11 @@ import { HttpError } from '../errors.js';
 import { qrBlock } from '../escpos.js';
 import { canClaim } from '../plans.js';
 import { MAX_POS_NUMBER, parseBody, payloadKeys, readOrders } from '../pos.js';
-import { agentScript, findNumber, installScript, isCancel, isSkipped, printerConfig, removeScript } from '../printer.js';
+import {
+  agentScript, findNumber, installScript, isCancel, isSkipped, orderTypeHandled, orderTypeOf, printerConfig, removeScript,
+} from '../printer.js';
 import { createRateLimiter } from '../ratelimit.js';
 import { safeEqual } from '../util.js';
-import { orderUrl } from '../views.js';
 
 // A receipt printed again (a reprint, a second copy) within this long keeps its first order.
 const REPRINT_MS = 10 * 60_000;
@@ -63,7 +64,8 @@ export default async function posRoutes(app, { config, control, tenants, service
 
   app.get('/api/pos/:branch/:token/printer.ps1', opts, async (req, reply) => {
     const ctx = branchOf(req);
-    return ps1(reply, installScript({ ...linkOf(ctx), printer: printerConfig(ctx.store.getShop())?.printer ?? '' }));
+    const quiet = req.query?.quiet === '1';
+    return ps1(reply, installScript({ ...linkOf(ctx), printer: printerConfig(ctx.store.getShop())?.printer ?? '', quiet }));
   });
   app.get('/api/pos/:branch/:token/printer-remove.ps1', opts, async (req, reply) => ps1(reply, removeScript(linkOf(branchOf(req)))));
   app.get('/api/pos/:branch/:token/printer/agent.ps1', opts, async (req, reply) => {
@@ -99,31 +101,60 @@ export default async function posRoutes(app, { config, control, tenants, service
       return { append: null, reason: 'stopped' };
     }
     const receipt = findNumber(text, settings);
+    const type = orderTypeOf(text);
     // A void / cancel / refund slip: the order of that receipt is cancelled (its customer sees
     // it), and the slip prints without a QR.
+    // The receipt's number as the POS link keeps it: up to 4 digits as the number, a longer one
+    // as its ref (its last 4 digits the number called out).
+    const posNumber = (r) => {
+      const n = Number(r);
+      return n > MAX_POS_NUMBER ? { number: n % 10_000 || 1, ref: r } : { number: n, ref: null };
+    };
     if (isCancel(text, settings)) {
-      const open = receipt ? ctx.store.openOrderByReceipt(receipt) : null;
-      if (open) service.setStatus(ctx, shop, open, 'cancelled');
-      note({ cancelled: true, receipt, number: open ? open.ref ?? String(open.number) : null });
+      // Waiting for its scan: it stops waiting. Scanned already: that order is cancelled, and
+      // its customer's page says so.
+      if (receipt) service.posOrders(ctx, [{ ...posNumber(receipt), cancelled: true }], { create: false });
+      note({ cancelled: true, receipt, number: receipt });
       return { append: null, reason: 'cancelled' };
     }
-    // An unreadable receipt right after another one: a copy, same order and QR.
+    // An order type the owner left out (only dine-in, say): it prints as it came, no order.
+    if (!orderTypeHandled(type, settings)) {
+      note({ skipped: true, type, receipt });
+      return { append: null, reason: 'type' };
+    }
+    // Nothing is an order until its customer scans: a receipt nobody scans never shows on the
+    // cashier screen, nor counts as late. A delivery receipt is done here (nobody scans it).
+    if (!settings.qr) {
+      // «رقم الفاتورة»: the number waits; the customer scans the branch's code and gets it.
+      if (!receipt) {
+        note({ unread: true, type });
+        return { append: null, reason: 'no-number' };
+      }
+      const [result] = service.posOrders(ctx, [{ ...posNumber(receipt), delivery: type === 'delivery' }], { create: false });
+      const reply = { append: null, reason: 'number', number: receipt, result: result.result };
+      if (key) recent.set(key, { at: now, reply });
+      note({ receipt, number: receipt, type });
+      return reply;
+    }
+    // «QR في آخر الفاتورة»: the QR is this receipt's ticket; scanning it makes the order (the
+    // second phone on the same paper joins it).
+    // An unreadable receipt right after another one: a copy, same number and QR.
     const copy = !receipt && lastUnread.get(ctx.branch.id);
     if (copy && now - copy.at < COPY_MS) return copy.reply;
-    // The receipt's number when it can be read: that order (another copy of the same receipt
-    // joins it). Else the next number, printed big above the QR.
-    let order = receipt ? ctx.store.openOrderByReceipt(receipt) : null;
-    if (!order) {
-      const n = receipt ? Number(receipt) : null;
-      const long = n != null && n > MAX_POS_NUMBER;
-      ({ order } = service.createOrder(ctx, n == null ? {} : { number: long ? n % 10_000 || 1 : n, ref: long ? receipt : null }));
+    let ticket;
+    if (receipt) {
+      const pos = posNumber(receipt);
+      ticket = pos.ref ?? String(pos.number);
+      service.posOrders(ctx, [pos], { create: false });
+    } else {
+      ticket = String(ctx.store.posPrinted());
     }
-    const number = order.ref ?? String(order.number);
-    const block = qrBlock(orderUrl(config, shop.id, order.id), { title: receipt ? null : `No. ${number}` });
-    const reply = { append: block.toString('base64'), number, receipt };
+    const url = `${config.publicUrl}/r/${shop.id}/${shop.static_key}/${encodeURIComponent(ticket)}`;
+    const block = qrBlock(url, { title: receipt ? null : `No. ${ticket}` });
+    const reply = { append: block.toString('base64'), number: ticket, receipt };
     if (key) recent.set(key, { at: now, reply });
     if (!receipt) lastUnread.set(ctx.branch.id, { at: now, reply });
-    note({ receipt, number });
+    note({ receipt, number: ticket, type });
     return reply;
   });
 }

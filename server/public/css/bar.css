@@ -29,6 +29,61 @@
     radial-gradient(circle var(--notch) at 100% 50%, #0000 calc(100% - 0.5px), #000) right / 51% 100% no-repeat;
 }
 
+/* «النهارده»: three small numbers under the counter, quiet; red only for late. */
+.today-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.today-bar[hidden] {
+  display: none;
+}
+
+.today-bar p {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  text-align: center;
+}
+
+.today-bar span {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.today-bar strong {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.today-bar strong span {
+  color: inherit;
+  font-size: inherit;
+}
+
+.today-bar small {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+
+.today-bar strong.is-alert {
+  color: var(--danger);
+}
+
+[data-look='glass'] .today-bar p {
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
 .count-btn {
   flex: none;
   width: 64px;

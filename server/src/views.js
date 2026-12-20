@@ -4,6 +4,7 @@ import { brandTheme, readableAccent } from '../public/js/color.js';
 import { localMobile } from './contact.js';
 import { loyaltyEnabled } from './loyalty.js';
 import { featureFlags } from './plans.js';
+import { printerConfig } from './printer.js';
 
 /** Google review link of this branch: its own link (branch settings) first, else the place id. */
 export function reviewUrl(shop) {
@@ -122,6 +123,8 @@ export const barShop = (shop) => ({
   orderQr: Boolean(shop.order_qr),
   orderShare: shop.order_share == null ? true : Boolean(shop.order_share),
   manualNumbers: Boolean(shop.manual_numbers),
+  // The POS link through the receipt printer: the cashier app on Windows sets it up by itself.
+  printAgent: Boolean(printerConfig(shop)),
   paused: Boolean(shop.paused),
   // Delivery by the branch's own drivers («توصيل جديد» on the cashier screen).
   delivery: Boolean(shop.delivery),
