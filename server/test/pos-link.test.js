@@ -101,6 +101,36 @@ describe('the POS link, from the owner to the receipt', () => {
     const res = await job('رقم الفاتورة : 29  صالة');
     assert.ok(res.data.append, 'a QR to print');
     assert.equal(res.data.number, '29');
+    const s = await state();
+    assert.ok(!s.orders.some((o) => o.number === 29), 'nobody scanned it: not on the cashier screen');
+    assert.equal(s.today?.orders ?? 0, 0, 'nor in today\'s orders and late');
+  });
+
+  test('the receipt\'s QR scanned: the order shows; a receipt voided before any scan never does', async () => {
+    const k = new URL((await state()).qr.staticUrl).searchParams.get('k');
+    const scan = async (ticket) => {
+      const r = await fetch(`${server.url}/r/lnk-a/${k}/${ticket}`, { redirect: 'manual' });
+      const to = new URL(r.headers.get('location'), server.url);
+      return client(server.url).post('/api/b/lnk-a/claim', { k, receipt: to.searchParams.get('r') });
+    };
+    const mine = await scan('29');
+    assert.equal(mine.status, 200);
+    assert.equal(mine.data.number, 29);
+    assert.ok((await state()).orders.some((o) => o.number === 29));
+
+    await job('رقم الفاتورة : 30  صالة');
+    await job('*** VOID ***  رقم الفاتورة : 30');
+    const late = await scan('30');
+    assert.notEqual(late.status, 200, 'a voided receipt makes no order');
+    assert.ok(!(await state()).orders.some((o) => o.number === 30));
+  });
+
+  test('«رقم الفاتورة» with «كود مختلف لكل طلب» on: still no order before the scan', async () => {
+    await owner.post('/api/brand/lnk/branches/lnk-a/settings', { orderQr: true, printAgent: { numbers: true, qr: false } });
+    const res = await job('رقم الفاتورة : 31  تيك اواي');
+    assert.equal(res.data.result, 'waiting');
+    assert.ok(!(await state()).orders.some((o) => o.number === 31));
+    await owner.post('/api/brand/lnk/branches/lnk-a/settings', { orderQr: false, printAgent: { qr: true, numbers: false } });
   });
 
   test('the super saving the reading pattern keeps the owner\'s switches', async () => {

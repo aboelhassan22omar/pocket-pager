@@ -277,12 +277,37 @@ export class BranchStore {
    */
   #fromReceipt(shop, receipt) {
     const linked = Boolean(shop.pos_token && shop.pos_last_event);
-    const hit = linked || shop.manual_numbers ? this.#posWaiting().find((w) => w.key === receipt) : null;
+    const hit = linked || shop.manual_numbers ? this.#printedWaiting(receipt) ?? this.#posWaiting().find((w) => w.key === receipt) : null;
     if (hit) return hit;
     if (linked) throw new HttpError(409, 'طلبك لسه موصلش من الكاشير. ثواني وهيظهر', { wait: true });
     const number = Number(receipt.match(/(\d+)$/)[1]);
     if (number > MAX_POS_NUMBER) throw new HttpError(400, 'رقم الفاتورة مش مظبوط', { field: 'receipt' });
     return { number, ref: receipt === String(number) ? null : receipt };
+  }
+
+  /**
+   * A receipt with its own QR, still waiting for its customer's scan, however long ago it was
+   * printed (the paper is in their hand; the 20 minutes are for the shop's shared code only).
+   */
+  #printedWaiting(key) {
+    const row = this.db.prepare(`SELECT ref, number FROM pos_numbers WHERE day = ? AND ref = ? AND state = 'waiting'`).get(this.today(), key);
+    if (!row || this.#openKeys().has(key)) return null;
+    // `receipt`: other phones scanning the same paper find this order by it.
+    return { key, number: row.number, ref: key === String(row.number) ? null : key, receipt: key };
+  }
+
+  /**
+   * A receipt printed without a number the agent could read: it gets the next number now
+   * (printed big above its QR), waiting for its customer's scan like a POS number. Returns it.
+   */
+  posPrinted() {
+    return tx(this.db, () => {
+      const number = this.#allocateNumber(this.getShop());
+      this.db.prepare(`INSERT INTO pos_numbers (day, ref, number, state, created_at) VALUES (?, ?, ?, 'waiting', ?)
+                       ON CONFLICT (day, ref) DO UPDATE SET state = 'waiting', number = excluded.number, created_at = excluded.created_at`)
+        .run(this.today(), String(number), number, Date.now());
+      return number;
+    });
   }
 
   /** The open order a receipt number belongs to (several phones scan one receipt), or null. */

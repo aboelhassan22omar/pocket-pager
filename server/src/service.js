@@ -185,8 +185,10 @@ export function createService({ control, tenants, bus, notifier, screens, config
   }
 
   /** Orders read from the branch's POS link. */
-  function posOrders(ctx, orders) {
-    const qrMode = Boolean(ctx.store.getShop()?.order_qr);
+  // `create: false`: from the printer link, nothing is an order before its customer scans (a
+  // receipt nobody scans never shows on the cashier screen, nor counts as late).
+  function posOrders(ctx, orders, { create = true } = {}) {
+    const qrMode = create && Boolean(ctx.store.getShop()?.order_qr);
     const results = orders.map((order) => {
       const result = ctx.store.posOrder(order);
       // A takeaway / counter order: in order QR mode it becomes an order now, shown on the screen.
