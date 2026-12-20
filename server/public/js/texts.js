@@ -1,5 +1,5 @@
 // What the customer reads, sentence by sentence. A brand owner can reword any of them (or
-// rename the stamp card, the review, ...) from their page; an empty field means the default.
+// rename the loyalty card, the review, ...) from their page; an empty field means the default.
 // {n}, {every}, {reward}, {low}, {high} are filled in where the sentence is used.
 // Shared by the customer page and the server (which checks what the owner saves).
 
@@ -7,7 +7,6 @@ export const TEXT_GROUPS = [
   {
     title: 'رقم الطلب',
     items: [
-      ['card_app', 'الكلمة الصغيرة فوق الكارت', 'ORDER TRACKER'],
       ['order_label', 'عنوان الرقم', 'رقم الطلب'],
       ['scan_prompt', 'لو حد فتح اللينك من غير ما يمسح الكود', 'امسح الكود اللي عند الكاشير عشان تاخد رقم طلبك'],
       ['msg_picked', 'بعد ما يستلم', 'بالهنا والشفا'],
@@ -30,15 +29,17 @@ export const TEXT_GROUPS = [
     title: 'التنبيه',
     items: [
       ['enable', 'زرار التنبيه', 'فعّل التنبيه'],
+      ['enable_hint', 'تحت زرار التنبيه', 'دوسة واحدة، وموبايلك هيرن حتى لو قفلت الشاشة'],
       ['enable_working', 'وهو بيتفعّل', 'بنفعّل التنبيه…'],
       ['enable_on', 'بعد ما يتفعّل', 'التنبيه شغّال، هنرن عليك أول ما يجهز'],
       ['enable_page', 'لو التنبيه شغّال والصفحة مفتوحة بس', 'التنبيه شغّال طول ما الصفحة مفتوحة'],
       ['ios_hint', 'نصيحة الآيفون', 'على الآيفون دوس «فعّل التنبيه» وسيب الصفحة دي مفتوحة في Safari، وهترن حتى لو قفلت الشاشة.'],
       ['ready_title', 'لما الطلب يجهز', 'طلبك جاهز'],
+      ['ready_stamp', 'الختم اللي بينزل على التذكرة', 'جاهز'],
       ['ready_hint', 'تحت «جاهز»', 'المس الشاشة عشان توقّف التنبيه'],
       ['sound_title', 'لو الموبايل لسه مش هيرن (فتح اللينك من غير ما يلمس الشاشة)', 'خلّي موبايلك يرن لما طلبك يجهز'],
       ['sound_text', 'تحت العنوان ده', 'دوسة واحدة بس، والموبايل هيرن حتى لو قفلت الشاشة.'],
-      ['sound_button', 'الزرار', 'شغّل الرنّة'],
+      ['sound_button', 'الزرار', 'فعّل التنبيه'],
     ],
   },
   {
@@ -59,13 +60,13 @@ export const TEXT_GROUPS = [
     ],
   },
   {
-    title: 'بطاقة الختم',
+    title: 'كارت الولاء',
     items: [
-      ['loyalty_title', 'اسم البطاقة', 'بطاقة الختم'],
+      ['loyalty_title', 'اسم الكارت', 'كارت الولاء'],
       ['loyalty_rule', 'القاعدة ({every} = كل كام طلب، {reward} = الهدية)', 'كل {every} طلبات: {reward}'],
-      ['loyalty_rule_product', 'القاعدة لو الختم على منتج ({product} = المنتج، {every}، {reward})', 'اطلب {product} {every} مرات وخد {reward}'],
-      ['loyalty_has', 'معاه هدية على الطلب ده ({reward})', 'عندك مكافأة: {reward}، قولها للكاشير'],
-      ['loyalty_used', 'بعد ما ياخد الهدية', 'استلمت مكافأتك، بالهنا'],
+      ['loyalty_rule_product', 'القاعدة لو النقط على منتج ({product} = المنتج، {every}، {reward})', 'اطلب {product} {every} مرات وخد {reward}'],
+      ['loyalty_has', 'معاه هدية على الطلب ده ({reward})', 'عندك هدية: {reward}، قولها للكاشير'],
+      ['loyalty_used', 'بعد ما ياخد الهدية', 'استلمت هديتك، بالهنا'],
       ['loyalty_won', 'لما يكسب هدية ({reward})', 'كسبت {reward}، هتلاقيها في طلبك الجاي'],
     ],
   },
@@ -77,10 +78,10 @@ export const TEXT_GROUPS = [
     ],
   },
   {
-    title: 'رسالة للإدارة',
+    title: 'شكوى أو اقتراح',
     items: [
-      ['note_title', 'العنوان', 'رسالة للإدارة'],
-      ['note_hint', 'تحت العنوان', 'عندك شكوى أو اقتراح؟ اكتبه هنا وهيوصل للإدارة على طول.'],
+      ['note_title', 'العنوان', 'شكوى أو اقتراح'],
+      ['note_hint', 'تحت العنوان', 'اكتبها هنا، وهتوصل للإدارة على طول.'],
       ['note_placeholder', 'جوه الخانة', 'اكتب رسالتك…'],
       ['note_send', 'زرار الإرسال', 'ابعت للإدارة'],
       ['note_thanks', 'بعد الإرسال', 'شكراً، رسالتك وصلت للإدارة'],

@@ -1,4 +1,4 @@
-// Customer stamp card (DESIGN §18.5): "3 من 5", and the reward when one is waiting.
+// Customer loyalty card («كارت الولاء») (DESIGN §18.5): "3 من 5", and the reward when one is waiting.
 // Stamps come only from staff handing over an order; nothing here depends on reviews.
 
 import { icons } from './icons.js';
@@ -28,7 +28,7 @@ export function loyaltyHtml(card, { orderReward = null, closed = false } = {}) {
       <p class="loyalty-title">${esc(t('loyalty_title'))}</p>
       <p class="loyalty-count"><span class="num">${stamps}</span> من <span class="num">${every}</span></p>
     </div>
-    <div class="stamps" role="img" aria-label="${stamps} ختم من ${every}">${dots}</div>
+    <div class="stamps" role="img" aria-label="${stamps} نقطة من ${every}">${dots}</div>
     <p class="loyalty-rule">${esc(card.product
     ? t('loyalty_rule_product', { every, reward: card.rewardText, product: card.product })
     : t('loyalty_rule', { every, reward: card.rewardText }))}</p>

@@ -1109,7 +1109,7 @@ function resetBrand(id) {
   const brand = findBrand(id);
   openForm({
     title: `صفّر بيانات ${brand.name}؟`,
-    intro: `كل الطلبات والتحليلات والتقييمات وكروت الختم في ${brand.branches.length === 1 ? 'الفرع' : `الـ ${brand.branches.length} فروع`} هتتمسح، والعدّ يرجع لـ 1. الإعدادات والشعار والكلام والرقم السري والحسابات والتطبيقات بتفضل زي ما هي. قبل المسح بنعمل نسخة احتياطية.`,
+    intro: `كل الطلبات والتحليلات والتقييمات وكروت الولاء في ${brand.branches.length === 1 ? 'الفرع' : `الـ ${brand.branches.length} فروع`} هتتمسح، والعدّ يرجع لـ 1. الإعدادات والشعار والكلام والرقم السري والحسابات والتطبيقات بتفضل زي ما هي. قبل المسح بنعمل نسخة احتياطية.`,
     fields: [{ name: 'confirm', label: `اكتب ${brand.id} عشان تأكد`, dir: 'ltr', placeholder: brand.id }],
     submit: 'صفّر البيانات', danger: true,
     onSubmit: async (v) => {

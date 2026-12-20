@@ -194,7 +194,7 @@ function renderTexts() {
   const changed = Object.keys(brandTexts).length;
   $('texts-body').innerHTML = `
     <div class="creds texts-card">
-      <p>كل جملة بتظهر للعميل في صفحة طلبه تقدر تكتبها بطريقتك: اسم بطاقة الختم، سؤال التقييم، الزراير، رسالة الطابور... في كل الفروع.</p>
+      <p>كل جملة بتظهر للعميل في صفحة طلبه تقدر تكتبها بطريقتك: اسم كارت الولاء، سؤال التقييم، الزراير، رسالة الطابور... في كل الفروع.</p>
       <p class="muted small">${changed ? `غيّرت ${changed} ${changed === 1 ? 'جملة' : changed === 2 ? 'جملتين' : 'جمل'}، والباقي بالكلام الأصلي.` : 'كله بالكلام الأصلي دلوقتي.'}
         رسايل «بيتحضّر» و«جاهز» بتتغيّر من إعدادات كل فرع.</p>
       ${data.demo ? '' : '<button class="btn btn-primary" data-act="texts" type="button">عدّل الكلام</button>'}

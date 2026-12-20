@@ -167,6 +167,8 @@ function render() {
 
   const closed = CLOSED.includes(order.status);
   $('enable').hidden = closed || order.status === 'ready';
+  $('enable-hint').hidden = $('enable').hidden || $('enable').classList.contains('is-on');
+  renderSteps();
   $('ios-hint').hidden = closed || order.status === 'ready' || !isIOS(navigator) || isStandalone();
   $('share').hidden = closed || order.status === 'ready' || !shop?.orderShare;
   renderPushHint();
@@ -182,6 +184,15 @@ function render() {
   else hideReady();
   renderLockScreen();
   renderSoundGate();
+}
+
+// The three steps under the number: اتسجّل ← بيتحضّر ← جاهز (or «في الطريق» for a delivery).
+function renderSteps() {
+  const at = { preparing: 2, out_for_delivery: 3 }[order.status];
+  $('card-steps').hidden = !at;
+  if (!at) return;
+  $('card-steps').dataset.at = String(at);
+  $('step-last').textContent = order.type === 'delivery' ? 'في الطريق' : 'جاهز';
 }
 
 // Delivery: who is bringing it and a button to call them, only while it is on its way.
@@ -340,9 +351,10 @@ function renderNote() {
 // The full screen: «طلبك جاهز» (green), or «طلبك خرج» for a delivery that just left.
 function showReady(kind) {
   $('ready').dataset.kind = kind;
-  $('ready-mark').innerHTML = kind === 'out' ? icons.scooter(72) : icons.check(72);
+  $('ready-mark').innerHTML = kind === 'out' ? icons.scooter(34) : `${esc(t('ready_stamp'))} ${icons.check(22)}`;
   $('ready-title').textContent = t(kind === 'out' ? 'out_title' : 'ready_title');
   $('ready-number').textContent = label(order);
+  $('ready-shop').textContent = order.shopName;
   $('ready-message').textContent = order.message;
   $('ready').hidden = false;
   document.body.classList.toggle('is-ready', kind === 'ready');
@@ -565,7 +577,7 @@ function onEnable() {
   chime.play('soft');
   keepAwake();
   button.disabled = true;
-  button.textContent = t('enable_working');
+  $('enable-label').textContent = t('enable_working');
 
   permission
     .then(subscribePush)
@@ -573,7 +585,9 @@ function onEnable() {
     .then((pushed) => {
       pushOn = pushed;
       button.classList.add('is-on');
-      button.textContent = pushed ? t('enable_on') : t('enable_page');
+      $('enable-label').textContent = pushed ? t('enable_on') : t('enable_page');
+      $('enable-icon').innerHTML = icons.check(20);
+      $('enable-hint').hidden = true;
       renderPushHint();
     });
 }
@@ -599,7 +613,9 @@ function markEnabled() {
   const button = $('enable');
   if (!pushOn || !soundPrimed || button.disabled) return;
   button.classList.add('is-on');
-  button.textContent = t('enable_on');
+  $('enable-label').textContent = t('enable_on');
+  $('enable-icon').innerHTML = icons.check(20);
+  $('enable-hint').hidden = true;
 }
 
 // ---------- «شارك الطلب» ----------
@@ -885,6 +901,7 @@ async function boot() {
 
   $('enable').addEventListener('click', onEnable);
   $('share-icon').innerHTML = icons.share(18);
+  $('enable-icon').innerHTML = icons.bell(22);
   $('share').addEventListener('click', onShare);
   autoSubscribe();
   // Android: hold the page for the locked phone now if the browser lets it (a tap earlier on

@@ -337,7 +337,7 @@ describe('loyalty card markup', () => {
     assert.equal((html.match(/class="stamp( is-on)?"/g) ?? []).length, 5);
     assert.ok(!html.includes('<b>'), 'reward text is escaped');
     assert.match(loyaltyHtml(card, { orderReward: { text: 'قهوة', redeemed: false } }), /قولها للكاشير/);
-    assert.match(loyaltyHtml(card, { orderReward: { text: 'قهوة', redeemed: true } }), /استلمت مكافأتك/);
+    assert.match(loyaltyHtml(card, { orderReward: { text: 'قهوة', redeemed: true } }), /استلمت هديتك/);
     assert.match(loyaltyHtml({ ...card, rewards: 1 }), /طلبك الجاي/);
     assert.match(loyaltyHtml({ ...card, product: 'لاتيه' }), /اطلب لاتيه 5 مرات وخد قهوة &lt;b&gt;ببلاش/, 'the card on one product');
   });
