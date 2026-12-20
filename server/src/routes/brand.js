@@ -11,7 +11,8 @@ import { openSse } from '../sse.js';
 import { cleanEmail, cleanPhone, egyptMobile, localMobile } from '../contact.js';
 import { DEMO_LOCKED, isDemo } from '../demo.js';
 import { HttpError } from '../errors.js';
-import { LOYALTY_EVERY, PRODUCT_TEXT_MAX, REWARD_TEXT_MAX } from '../loyalty.js';
+import { LOYALTY_EVERY, loyaltyEnabled, PRODUCT_TEXT_MAX, REWARD_TEXT_MAX } from '../loyalty.js';
+import { MISS_DAYS, NUDGE_TEXT_MAX } from '../nudge.js';
 import { createRateLimiter } from '../ratelimit.js';
 import {
   AUDIO_MIME, AUDIO_TYPES, clearRingFiles, RING_FILE_MAX_BYTES, RING_FILE_RE, RING_IDS, ringView, sniffAudio,
@@ -67,6 +68,22 @@ export function ownerExtraFields(body) {
     const text = typeof body.loyaltyProduct === 'string' ? body.loyaltyProduct.trim() : '';
     if (text.length > PRODUCT_TEXT_MAX) throw new HttpError(400, `اسم المنتج لحد ${PRODUCT_TEXT_MAX} حرف`, { field: 'loyaltyProduct' });
     fields.loyalty_product = text || null;
+  }
+  // «فكّر العميل بيك»: the card's lock-screen line near the branch, and its message after
+  // miss_days away (empty = the default words).
+  if ('nudge' in body) fields.nudge = body.nudge === true ? 1 : 0;
+  for (const [key, column] of [['nearText', 'near_text'], ['missText', 'miss_text']]) {
+    if (!(key in body)) continue;
+    const text = typeof body[key] === 'string' ? body[key].trim() : '';
+    if (text.length > NUDGE_TEXT_MAX) throw new HttpError(400, `الرسالة لحد ${NUDGE_TEXT_MAX} حرف`, { field: key });
+    fields[column] = text || null;
+  }
+  if ('missDays' in body) {
+    const days = Number(body.missDays);
+    if (!Number.isInteger(days) || days < MISS_DAYS.min || days > MISS_DAYS.max) {
+      throw new HttpError(400, `من ${MISS_DAYS.min} لـ ${MISS_DAYS.max} يوم`, { field: 'missDays' });
+    }
+    fields.miss_days = days;
   }
   if ('promoText' in body) {
     const text = typeof body.promoText === 'string' ? body.promoText.trim() : '';
@@ -293,6 +310,10 @@ export default async function brandRoutes(app, deps) {
       if (features.loyalty === true && !rewardText) {
         throw new HttpError(400, 'اكتب الهدية الأول (مثلًا: مشروب ببلاش)', { field: 'loyaltyRewardText' });
       }
+      // The card's messages go on the stamp card.
+      if (fields.nudge === 1 && !loyaltyEnabled(ctx.store.getShop()) && features.loyalty !== true) {
+        throw new HttpError(400, 'شغّل «كارت الولاء» الأول، الرسايل بتوصل عليه');
+      }
 
       if (Object.keys(fields).length) {
         const wasPaused = Boolean(ctx.store.getShop().paused);
@@ -300,6 +321,8 @@ export default async function brandRoutes(app, deps) {
         if ('paused' in fields && Boolean(fields.paused) !== wasPaused) deps.ownerAlerts?.paused(ctx.branch, Boolean(fields.paused));
         // Open cashier and QR screens pick the change up (order QR mode, name, ...).
         service.publishShop(ctx, ctx.store.getShop());
+        // The cards carry the branch's place, its name and the near/away words: Wallet redraws them.
+        if (['nudge', 'near_text', 'lat', 'name'].some((k) => k in fields)) deps.wallets?.branchChanged(ctx.branch.id);
         audit(fields.name ? 'branch.rename' : 'branch.owner_settings', { fields: Object.keys(fields), name: fields.name });
       }
       for (const [feature, on] of toggles) {

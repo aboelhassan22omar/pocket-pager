@@ -1,4 +1,6 @@
 import { ALARM_SID_RE } from '../alarm.js';
+import { nudgeOf } from '../nudge.js';
+import { newSerial } from '../wallet/index.js';
 import { HttpError } from '../errors.js';
 import { parsePoint } from '../trip.js';
 import { ringView } from '../ring.js';
@@ -57,7 +59,7 @@ export function validateLiveActivity(payload) {
   return { token, app };
 }
 
-export default async function customerRoutes(app, { config, control, tenants, bus, notifier, service, screens, alarms, wallet }) {
+export default async function customerRoutes(app, { config, control, tenants, bus, notifier, service, screens, alarms, wallet, googleWallet }) {
   // The QR a POS prints on each receipt: /r/<branch>/<static key>/<receipt number>. Opens that
   // receipt's order: the one already open (another phone scanned it), or a new one with the
   // receipt's number.
@@ -180,8 +182,44 @@ export default async function customerRoutes(app, { config, control, tenants, bu
       if (!loyaltyEnabled(shop)) return { enabled: false };
       const token = readDeviceToken(req, req.ctx.branch.id);
       const hash = token ? hashDevice(config, req.ctx.branch.id, token) : null;
-      // wallet: an Apple Wallet card can be offered to this phone (only once it has taken a number).
-      return { enabled: true, ...loyaltyView(shop, req.ctx.store.loyaltyCard(hash)), wallet: Boolean(wallet && hash && req.ctx.store.hasLoyaltyDevice(hash)) };
+      // wallet / google: an Apple or Google Wallet card can be offered to this phone (only once
+      // it has taken a number). offers: the branch's card messages are on, and whether this
+      // phone said yes to «بقالنا كتير».
+      const known = Boolean(hash && req.ctx.store.hasLoyaltyDevice(hash));
+      return {
+        enabled: true,
+        ...loyaltyView(shop, req.ctx.store.loyaltyCard(hash)),
+        wallet: Boolean(wallet && known),
+        google: Boolean(googleWallet && known),
+        offers: nudgeOf(shop) && known ? { on: Boolean(req.ctx.store.offersOf(hash)) } : null,
+      };
+    });
+
+    /** The phone known here by its device token, else 404. */
+    const knownDevice = (req) => {
+      const token = readDeviceToken(req, req.ctx.branch.id);
+      const hash = token ? hashDevice(config, req.ctx.branch.id, token) : null;
+      if (!hash || !req.ctx.store.hasLoyaltyDevice(hash)) throw new HttpError(404, 'مفيش كارت للموبايل ده لسه');
+      return hash;
+    };
+
+    // Yes or no to the card's «بقالنا كتير ما شفناكش» (the customer's own switch).
+    b.post('/loyalty/offers', async (req) => {
+      if (!loyaltyEnabled(req.ctx.store.getShop())) throw new HttpError(404, 'مش موجود');
+      const on = req.body?.on === true;
+      req.ctx.store.setOffers(knownDevice(req), on);
+      return { on };
+    });
+
+    // Google Wallet's «Save» link for this phone's card (Android).
+    b.get('/google-wallet', async (req) => {
+      if (!googleWallet || !loyaltyEnabled(req.ctx.store.getShop())) throw new HttpError(404, 'مش موجود');
+      const url = await googleWallet.saveUrl(req.ctx.branch.id, knownDevice(req), newSerial).catch((err) => {
+        req.log.warn({ err: err.message }, 'Google Wallet link failed');
+        throw new HttpError(503, 'Google Wallet مش متاح دلوقتي. جرّب تاني بعد شوية');
+      });
+      if (!url) throw new HttpError(404, 'مش موجود');
+      return { url };
     });
 
     // A phone opened this order from its own QR (order QR mode, or the receipt). The first

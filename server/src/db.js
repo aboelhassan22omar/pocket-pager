@@ -270,6 +270,16 @@ export const BRANCH_MIGRATIONS = [
   `
   ALTER TABLE branch_settings ADD COLUMN tour_rev INTEGER NOT NULL DEFAULT 0;
   `,
+  // 19: the loyalty card reaches out («فكّر العميل بيك»). Near the branch, the card shows on the
+  //     lock screen with near_text (the phone decides, nothing leaves it). Away miss_days, a
+  //     customer who said yes (offers_at) gets miss_text on the card, again every miss_days.
+  `
+  ALTER TABLE branch_settings ADD COLUMN nudge INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE branch_settings ADD COLUMN near_text TEXT;
+  ALTER TABLE branch_settings ADD COLUMN miss_text TEXT;
+  ALTER TABLE branch_settings ADD COLUMN miss_days INTEGER NOT NULL DEFAULT 14;
+  ALTER TABLE loyalty_devices ADD COLUMN offers_at INTEGER;
+  `,
 ];
 
 export function openBranchDb(file, { backupFile } = {}) {

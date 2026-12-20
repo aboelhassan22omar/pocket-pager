@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PUBLIC_DIR } from '../paths.js';
-import { appleAppSiteAssociation, appleMeta, LANDING_SHARE, shareMeta } from '../views.js';
+import { appleAppSiteAssociation, LANDING_SHARE, shareMeta } from '../views.js';
 
 const PAGES = { s: 's.html', bar: 'bar.html', qr: 'qr.html', settings: 'settings.html' };
 
@@ -11,7 +11,9 @@ export default async function pageRoutes(app, { config }) {
 
   for (const [prefix, file] of Object.entries(PAGES)) {
     let html = read(file);
-    if (prefix === 's') html = html.replace('<!--APPLE_META-->', appleMeta(config));
+    // No «get the app» banner for customers: the store app is the managers'. The camera still
+    // opens the App Clip from the QR (its App Clip experience), with no banner needed.
+    if (prefix === 's') html = html.replace('<!--APPLE_META-->', '');
     app.get(`/${prefix}/:shop`, (_req, reply) => sendHtml(reply, html));
   }
 

@@ -505,14 +505,16 @@ describe('Apple env + timer rotation', () => {
     await apple?.stop();
   });
 
-  test('AASA lists the app and the App Clip; customer page gets the smart banner', async () => {
+  test('AASA lists the app and the App Clip; the customer page has no «get the app» banner', async () => {
     const c = client(apple.url);
     const aasa = await c.get('/.well-known/apple-app-site-association');
     assert.equal(aasa.status, 200);
     assert.deepEqual(aasa.data.appclips.apps, ['TEAM123456.cc.aurexis.pager.Clip']);
     assert.deepEqual(aasa.data.applinks.details[0].appIDs, ['TEAM123456.cc.aurexis.pager']);
     const page = await c.get('/s/any-shop');
-    assert.match(page.data, /<meta name="apple-itunes-app" content="app-id=1234567890, app-clip-bundle-id=cc.aurexis.pager.Clip, app-clip-display=card">/);
+    // The store app is the managers': customers are never offered it (the QR opens the App Clip).
+    assert.ok(!page.data.includes('apple-itunes-app'));
+    assert.ok(!page.data.includes('APPLE_META'));
   });
 
   test('AASA also lists the previous team after an app transfer', () => {

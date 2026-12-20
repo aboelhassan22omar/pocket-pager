@@ -419,7 +419,43 @@ function renderLoyalty() {
   const box = $('loyalty');
   box.hidden = !loyalty || !order;
   if (box.hidden) return;
-  box.innerHTML = loyaltyHtml(loyalty, { orderReward: order.reward, closed: CLOSED.includes(order.status) });
+  box.innerHTML = loyaltyHtml(loyalty, { orderReward: order.reward, closed: CLOSED.includes(order.status), inWallet: walletKind() });
+}
+
+// Which wallet the card can go to on this phone: Apple's on an iPhone, Google's on Android.
+function walletKind() {
+  if (isIos && walletReady) return 'apple';
+  if (isAndroid() && loyalty?.google) return 'google';
+  return null;
+}
+
+// The card's own switch («ابعتولي رسالة لو غبت») and Google Wallet's «Save».
+function wireLoyalty() {
+  const box = $('loyalty');
+  box.addEventListener('change', async (e) => {
+    if (e.target.id !== 'loyalty-offers') return;
+    const on = e.target.checked;
+    e.target.disabled = true;
+    try {
+      await api(`${branchApi}/loyalty/offers`, { method: 'POST', body: { on }, headers: deviceHeaders() });
+      if (loyalty?.offers) loyalty.offers.on = on;
+    } catch {
+      e.target.checked = !on;
+    } finally {
+      e.target.disabled = false;
+    }
+  });
+  box.addEventListener('click', async (e) => {
+    const btn = e.target.closest('#loyalty-google');
+    if (!btn || btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const { url } = await api(`${branchApi}/google-wallet`, { headers: deviceHeaders() });
+      location.assign(url);
+    } catch {
+      btn.disabled = false;
+    }
+  });
 }
 
 async function loadLoyalty() {
@@ -659,7 +695,8 @@ function connect() {
     renderQueue();
   });
   events.addEventListener('loyalty', (e) => {
-    loyalty = JSON.parse(e.data);
+    // The points come live; this phone's wallet and switch stay as GET /loyalty said.
+    loyalty = { ...JSON.parse(e.data), google: loyalty?.google, offers: loyalty?.offers };
     renderLoyalty();
     offerWallet();
   });
@@ -1078,6 +1115,7 @@ async function boot() {
 
   $('enable').addEventListener('click', onEnable);
   wireTrip();
+  wireLoyalty();
   $('share-icon').innerHTML = icons.share(18);
   $('enable-icon').innerHTML = icons.bell(22);
   $('share').addEventListener('click', onShare);

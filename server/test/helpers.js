@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import forge from 'node-forge';
 
 const SERVER = fileURLToPath(new URL('../src/server.js', import.meta.url));
 export const ADMIN_TOKEN = 'test-admin-token';
@@ -252,3 +253,28 @@ export const PNG_1X1 = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
   'base64',
 );
+
+// A stand-in for Apple's WWDR intermediate and a Pass Type ID certificate it signed.
+export function testIdentity(PASS_TYPE = 'pass.cc.aurexis.pager.test') {
+  const make = (cn, issuer, issuerKey, keys) => {
+    const cert = forge.pki.createCertificate();
+    cert.publicKey = keys.publicKey;
+    cert.serialNumber = crypto.randomBytes(8).toString('hex');
+    cert.validity.notBefore = new Date(Date.now() - 86_400_000);
+    cert.validity.notAfter = new Date(Date.now() + 86_400_000);
+    cert.setSubject([{ name: 'commonName', value: cn }]);
+    cert.setIssuer(issuer ?? [{ name: 'commonName', value: cn }]);
+    cert.sign(issuerKey ?? keys.privateKey, forge.md.sha256.create());
+    return cert;
+  };
+  const caKeys = forge.pki.rsa.generateKeyPair(2048);
+  const ca = make('Test WWDR', null, null, caKeys);
+  const passKeys = forge.pki.rsa.generateKeyPair(2048);
+  const pass = make(`Pass Type ID: ${PASS_TYPE}`, ca.subject.attributes, caKeys.privateKey, passKeys);
+  return {
+    certPem: forge.pki.certificateToPem(pass),
+    keyPem: forge.pki.privateKeyToPem(passKeys.privateKey),
+    wwdrPem: forge.pki.certificateToPem(ca),
+  };
+}
+

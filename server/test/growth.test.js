@@ -341,6 +341,17 @@ describe('loyalty card markup', () => {
     assert.match(loyaltyHtml({ ...card, rewards: 1 }), /طلبك الجاي/);
     assert.match(loyaltyHtml({ ...card, product: 'لاتيه' }), /اطلب لاتيه 5 مرات وخد قهوة &lt;b&gt;ببلاش/, 'the card on one product');
   });
+
+  test('the customer\'s own yes to the card\'s messages, and Google Wallet\'s button, only where the card can go', () => {
+    const card = { every: 5, stamps: 1, rewardText: 'قهوة', rewards: 0, offers: { on: false } };
+    assert.ok(!loyaltyHtml(card).includes('loyalty-offers'), 'no wallet on this phone: no switch');
+    const apple = loyaltyHtml(card, { inWallet: 'apple' });
+    assert.match(apple, /id="loyalty-offers"(?! checked)/);
+    assert.ok(!apple.includes('loyalty-google'));
+    assert.match(loyaltyHtml({ ...card, offers: { on: true } }, { inWallet: 'apple' }), /id="loyalty-offers" checked/);
+    assert.match(loyaltyHtml(card, { inWallet: 'google' }), /id="loyalty-google"/);
+    assert.ok(!loyaltyHtml({ ...card, offers: null }, { inWallet: 'google' }).includes('loyalty-offers'), 'messages off at the branch: no switch');
+  });
 });
 
 describe('loyalty store: stamps, stacking rewards, detach on close', () => {
