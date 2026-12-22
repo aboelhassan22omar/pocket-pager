@@ -17,9 +17,9 @@
   },
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",
-    "@fastify/cookie": "^11.1.5",
+    "@fastify/cookie": "^11.1.6",
     "@fastify/static": "^10.1.11",
-    "fastify": "^5.12.8",
+    "fastify": "^5.12.10",
     "node-forge": "1.4.5",
     "qrcode": "^1.5.4",
     "web-push": "^4.0.0"
@@ -27,6 +27,6 @@
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "eslint": "^9.39.5",
-    "globals": "^17.14.0"
+    "globals": "^17.15.0"
   }
 }
